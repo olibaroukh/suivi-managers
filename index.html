@@ -1013,12 +1013,29 @@ async function loadMagasins() {
   }
 }
 
-function renderArSelect() {
+// 27/11/2026 : périmètre de l'animateur connecté (serveur : ses magasins + remplacements en cours).
+// Olivier garde le choix libre ; un AR ne peut plus choisir un autre animateur.
+let perimetreAR = null
+async function chargerPerimetreAR() {
+  try {
+    const h = state.arSession ? { 'X-AR-Session': state.arSession } : {}
+    const r = await fetch(RELAY + '/mon-perimetre', { headers: h, cache: 'no-store' })
+    perimetreAR = r.ok ? await r.json() : null
+  } catch (e) { perimetreAR = null }
+}
+async function renderArSelect() {
+  await chargerPerimetreAR()
+  const lim = perimetreAR && perimetreAR.ok && !perimetreAR.tout
+  // Magasins hors périmètre retirés (AR, directeur pays, direction internationale / franchise, franchisé)
+  if (lim && Array.isArray(perimetreAR.codes)) { const vus = new Set(perimetreAR.codes.map(String)); state.magasins = state.magasins.filter(m => vus.has(String(m.code))) }
   const animateurs = [...new Set(state.magasins.map(m => m.animateur).filter(Boolean))].sort()
   const sel = document.getElementById('ar-select')
-  sel.innerHTML = '<option value="">Tous les animateurs</option>' +
-    '<option value="Olivier (tout le réseau)">Olivier (tout le réseau)</option>' +
-    animateurs.map(a => `<option value="${a}">${a}</option>`).join('')
+  sel.innerHTML = lim
+    ? animateurs.map(a => `<option value="${a}">${a}</option>`).join('')
+    : '<option value="">Tous les animateurs</option>' +
+      '<option value="Olivier (tout le réseau)">Olivier (tout le réseau)</option>' +
+      animateurs.map(a => `<option value="${a}">${a}</option>`).join('')
+  if (lim && !animateurs.includes(state.currentAR)) { state.currentAR = animateurs[0] || ''; localStorage.setItem('sm_currentAR', state.currentAR) }
   sel.value = state.currentAR
   sel.onchange = () => { state.currentAR = sel.value; localStorage.setItem('sm_currentAR', sel.value) }
 }
@@ -3485,6 +3502,7 @@ async function historiqueLogin() {
     if (!res.ok || !data.sessionToken) throw new Error('login refusé')
     state.arSession = data.sessionToken
     state.arName = data.ar || null
+    renderArSelect()
     document.getElementById('historique-login').style.display = 'none'
     document.getElementById('historique-liste').style.display = 'block'
     const mag = state.currentMagasin
@@ -4407,6 +4425,7 @@ async function sujetsLogin() {
     if (!res.ok || !data.sessionToken) throw new Error('login refusé')
     state.arSession = data.sessionToken
     state.arName = data.ar || null
+    renderArSelect()
     await loadSujetsAdmin()
   } catch (e) { showToast('Connexion refusée') }
 }
