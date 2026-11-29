@@ -946,8 +946,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.11.26-1'
-const SW_VERSION = '2026.11.26-1'
+const APP_VERSION = '2026.11.29-1'
+const SW_VERSION = '2026.11.29-1'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -1037,6 +1037,9 @@ async function renderArSelect() {
       animateurs.map(a => `<option value="${a}">${a}</option>`).join('')
   if (lim && !animateurs.includes(state.currentAR)) { state.currentAR = animateurs[0] || ''; localStorage.setItem('sm_currentAR', state.currentAR) }
   sel.value = state.currentAR
+  // 29/11/2026 : un seul choix (AR seul sur son secteur) → sélecteur et libellé masqués ; réapparaît pendant un remplacement
+  // ou pour un périmètre couvrant plusieurs animateurs (direction franchise, directeur pays, franchisé…)
+  { const seul = !!lim && animateurs.length === 1, lab = document.querySelector('label[for="ar-select"]'); sel.style.display = seul ? 'none' : ''; if (lab) lab.style.display = seul ? 'none' : '' }
   sel.onchange = () => { state.currentAR = sel.value; localStorage.setItem('sm_currentAR', sel.value) }
 }
 
