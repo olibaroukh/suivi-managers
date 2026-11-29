@@ -1025,8 +1025,10 @@ async function chargerPerimetreAR() {
 }
 async function renderArSelect() {
   await chargerPerimetreAR()
-  const lim = perimetreAR && perimetreAR.ok && !perimetreAR.tout ? new Set(perimetreAR.ars || []) : null
-  const animateurs = [...new Set(state.magasins.map(m => m.animateur).filter(Boolean))].sort().filter(a => !lim || lim.has(a))
+  const lim = perimetreAR && perimetreAR.ok && !perimetreAR.tout
+  // Magasins hors périmètre retirés (AR, directeur pays, direction internationale / franchise, franchisé)
+  if (lim && Array.isArray(perimetreAR.codes)) { const vus = new Set(perimetreAR.codes.map(String)); state.magasins = state.magasins.filter(m => vus.has(String(m.code))) }
+  const animateurs = [...new Set(state.magasins.map(m => m.animateur).filter(Boolean))].sort()
   const sel = document.getElementById('ar-select')
   sel.innerHTML = lim
     ? animateurs.map(a => `<option value="${a}">${a}</option>`).join('')
