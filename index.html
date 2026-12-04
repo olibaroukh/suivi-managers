@@ -403,6 +403,32 @@ select,input,textarea,button{font-family:inherit}
     <button class="btn-menu" onclick="startLancement()">Lancement de journée<span>Présents, objectifs, note libre</span></button>
     <button class="btn-menu" onclick="startReunion()">Réunion mensuelle<span>Bilan du mois ou débrief, sujets imposés, signatures — vaut lancement de journée</span></button>
     <button class="btn-menu" onclick="openHistorique()">Historique<span>Accès animateurs réseau / réseau complet</span></button>
+    <!-- 04/12/2026 : Entretien annuel (augmentations) — visible d'Olivier seul pour le moment (session AR « ALL ») -->
+    <button class="btn-menu" id="btn-entretien-annuel" style="display:none;" onclick="openEntretienAnnuel()">Entretien annuel<span>Augmentations de janvier — réservé à Olivier pour le moment</span></button>
+  </section>
+
+
+  <!-- ============ ENTRETIEN ANNUEL (04/12/2026) — Olivier seul ============ -->
+  <section class="screen" id="screen-entretien-annuel">
+    <div class="top-nav"><button onclick="goTo('screen-menu')">← Retour</button></div>
+    <h2>Entretien annuel — augmentations</h2>
+    <div id="ea-login">
+      <form autocomplete="on" onsubmit="event.preventDefault(); eaLogin();">
+        <label for="ea-user">Identifiant Zimbra</label>
+        <input type="text" id="ea-user" name="username" autocomplete="username">
+        <label for="ea-pass">Mot de passe</label>
+        <input type="password" id="ea-pass" name="password" autocomplete="current-password">
+        <button type="submit" class="btn-primary">Se connecter</button>
+      </form>
+    </div>
+    <div id="ea-corps" style="display:none;">
+      <p id="ea-etat" style="font-size:13px;opacity:.8;"></p>
+      <label for="ea-fichier"><b>1. Tableau des salaires</b> (Excel : MATRICULE, NOM, PRENOM, MAGASIN, OPTICIEN /AUDIO, DUREE TRAVAIL, SALAIRE ACTUEL AU TEMPS DE TRAVAIL, PRIME OBJ, SALAIRE A 39H)</label>
+      <input type="file" id="ea-fichier" accept=".xlsx,.xls" onchange="eaImporter(this)">
+      <p style="margin:14px 0 6px;"><b>2. Résultats 2026</b> : lus dans Suivi Stats (cumul à fin du dernier mois enregistré).</p>
+      <button type="button" class="btn-primary" onclick="eaCalculer()">Calculer les augmentations</button>
+      <div id="ea-resultat" style="margin-top:14px;"></div>
+    </div>
   </section>
 
   <!-- ============ ÉCOUTE & FEEDBACK — choix de la trame (26/09) ============ -->
@@ -946,8 +972,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.11.29-1'
-const SW_VERSION = '2026.11.29-1'
+const APP_VERSION = '2026.12.04-1'
+const SW_VERSION = '2026.12.04-1'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -969,6 +995,7 @@ let state = {
 }
 
 function goTo(id) {
+  if (id === 'screen-menu' && typeof majBoutonEntretienAnnuel === 'function') setTimeout(majBoutonEntretienAnnuel, 0)
   if (id === 'screen-menu' || id === 'screen-select') state.brouillonServeurId = null
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'))
   document.getElementById(id).classList.add('active')
@@ -3513,6 +3540,126 @@ async function historiqueLogin() {
   } catch (e) {
     showToast('Connexion refusée')
   }
+}
+
+
+// ============================================================================
+// ENTRETIEN ANNUEL (04/12/2026) — augmentations de janvier. Réservé à la session AR « ALL » (Olivier) :
+// le serveur refuse tout autre compte (401). Aucun salaire n'est conservé dans cette page après fermeture.
+// ============================================================================
+const EA = { session: null, donnees: null }
+function eaSessionOk() {
+  const d = dashboardSession()
+  if (state.arSession && state.arName === 'ALL') return state.arSession
+  if (d && d.ar === 'ALL') { state.arSession = d.token; state.arName = d.ar; return d.token }
+  return null
+}
+function majBoutonEntretienAnnuel() {
+  const b = document.getElementById('btn-entretien-annuel'); if (b) b.style.display = eaSessionOk() ? '' : 'none'
+}
+function openEntretienAnnuel() {
+  goTo('screen-entretien-annuel')
+  const ok = !!eaSessionOk()
+  document.getElementById('ea-login').style.display = ok ? 'none' : ''
+  document.getElementById('ea-corps').style.display = ok ? '' : 'none'
+  if (ok) eaEtat()
+}
+async function eaLogin() {
+  try {
+    const res = await fetch(RELAY + '/ar-login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Store-Token': STORE_TOKEN },
+      body: JSON.stringify({ zimbraUser: document.getElementById('ea-user').value, zimbraPass: document.getElementById('ea-pass').value }) })
+    const data = await res.json()
+    if (!res.ok || !data.sessionToken) throw new Error('refusé')
+    if (data.ar !== 'ALL') { showToast('Écran réservé à Olivier'); return }
+    state.arSession = data.sessionToken; state.arName = data.ar
+    majBoutonEntretienAnnuel(); openEntretienAnnuel()
+  } catch (e) { showToast('Connexion refusée') }
+}
+async function eaApi(chemin, opts) {
+  const h = Object.assign({ 'X-Store-Token': STORE_TOKEN, 'X-AR-Session': eaSessionOk() || '' }, (opts && opts.headers) || {})
+  const res = await fetch(RELAY + '/entretien-annuel/' + chemin, Object.assign({}, opts || {}, { headers: h }))
+  const j = await res.json().catch(() => ({}))
+  if (res.status === 401) { state.arSession = null; state.arName = null; majBoutonEntretienAnnuel(); openEntretienAnnuel(); throw new Error('Session expirée, reconnecte-toi') }
+  if (!res.ok || !j.ok) throw new Error(j.error || 'Erreur ' + res.status)
+  return j
+}
+async function eaEtat() {
+  try {
+    const j = await eaApi('etat')
+    const d = j.maj ? new Date(j.maj).toLocaleString('fr-FR') : null
+    document.getElementById('ea-etat').textContent = j.salaires ? j.salaires + ' salariés dans le tableau des salaires (importé le ' + d + ').' : 'Aucun tableau de salaires importé.'
+  } catch (e) { showToast(e.message) }
+}
+function eaXlsx() {
+  return new Promise((ok, ko) => {
+    if (window.XLSX) return ok(window.XLSX)
+    const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'
+    sc.onload = () => ok(window.XLSX); sc.onerror = () => ko(new Error('Bibliothèque Excel indisponible')); document.head.appendChild(sc)
+  })
+}
+const eaNorm = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
+async function eaImporter(input) {
+  const f = input.files && input.files[0]; if (!f) return
+  try {
+    const X = await eaXlsx()
+    const wb = X.read(await f.arrayBuffer(), { type: 'array' })
+    const rows = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: null, raw: true })
+    const g = (r, ...noms) => { const k = Object.keys(r).find(x => noms.includes(eaNorm(x))); return k === undefined ? null : r[k] }
+    const lignes = rows.map(r => ({ matricule: g(r, 'matricule'), nom: g(r, 'nom'), prenom: g(r, 'prenom'), magasin: g(r, 'magasin'), poste: g(r, 'opticienaudio'),
+      heures: g(r, 'dureetravail'), salaireTps: g(r, 'salaireactuelautempsdetravail'), primeObj: g(r, 'primeobj'), salaire39: g(r, 'salairea39h') })).filter(l => l.matricule)
+    if (!lignes.length) throw new Error('Colonnes non reconnues (MATRICULE, SALAIRE A 39H…)')
+    const j = await eaApi('salaires-import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lignes }) })
+    showToast(j.nb + ' salariés importés'); eaEtat()
+  } catch (e) { showToast(e.message) } finally { input.value = '' }
+}
+const eaE = n => n == null ? '–' : (Math.round(n * 100) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' €'
+async function eaCalculer() {
+  const zone = document.getElementById('ea-resultat'); zone.textContent = 'Calcul en cours…'
+  try { EA.donnees = await eaApi('calcul'); eaAfficher() } catch (e) { zone.textContent = ''; showToast(e.message) }
+}
+function eaAfficher() {
+  const d = EA.donnees; if (!d) return
+  const zone = document.getElementById('ea-resultat'), esc = escapeHtmlClient
+  const q = eaNorm((document.getElementById('ea-filtre') || {}).value || ''), seulAl = !!(document.getElementById('ea-alertes') || {}).checked
+  const tous = d.lignes, eligibles = tous.filter(l => l.calcul.eligible)
+  const vus = tous.filter(l => (!q || eaNorm(l.magasin + ' ' + l.nom + ' ' + l.prenom + ' ' + l.matricule).includes(q)) && (!seulAl || l.calcul.alertes.length))
+  const total = eligibles.reduce((a, l) => a + l.calcul.montant, 0)
+  let h = '<p style="font-size:13px;">Résultats cumulés à fin ' + esc(d.mois) + ' · ' + tous.length + ' personnes · ' + eligibles.length + ' avec contrat · total des augmentations : <b>' + eaE(total) + '</b> / mois'
+    + (d.sansRh.length ? ' · ' + d.sansRh.length + ' du tableau de salaires absents de l\'effectif' : '') + '</p>'
+    + '<p style="font-size:12px;opacity:.75;">Résultats de l\'année en cours à ce jour : les montants définitifs se calculeront sur décembre complet.</p>'
+    + '<input type="search" id="ea-filtre" placeholder="Magasin, nom, matricule…" oninput="eaAfficher()" value="' + esc((document.getElementById('ea-filtre') || {}).value || '') + '" style="width:60%;"> '
+    + '<label style="font-size:13px;"><input type="checkbox" id="ea-alertes" onchange="eaAfficher()"' + (seulAl ? ' checked' : '') + '> avec alertes</label> '
+    + '<button type="button" class="btn-primary" onclick="eaExporter()">Exporter Excel</button>'
+    + '<div style="overflow-x:auto;margin-top:10px;"><table style="border-collapse:collapse;font-size:12px;width:100%;"><thead><tr style="text-align:left;background:#eee;">'
+    + ['Magasin', 'Nom', 'Poste', 'Cas', 'Critères', 'Augmentation', 'Nv salaire 39 h', 'Nv prime obj.', 'Prime expert', 'Prime manager', 'À traiter', 'Alertes'].map(t => '<th style="padding:4px 6px;">' + t + '</th>').join('') + '</tr></thead><tbody>'
+  vus.slice(0, 400).forEach(l => {
+    const c = l.calcul, r = l.resultats
+    h += '<tr style="border-top:1px solid #ddd;"><td style="padding:3px 6px;">' + esc(l.magasin) + '</td><td style="padding:3px 6px;">' + esc(l.nom + ' ' + l.prenom) + '</td><td style="padding:3px 6px;">' + esc(l.poste) + '</td>'
+      + (c.eligible ? '<td>' + c.cas + '</td><td>' + r.statsOk + '/' + r.statsTotal + '</td><td><b>' + eaE(c.montant) + '</b></td><td>' + eaE(c.nouveauSalaire39) + '</td><td>' + eaE(c.nouvellePrimeObj) + '</td><td>' + (c.primeExpert ? eaE(c.primeExpert) : '') + '</td><td>' + (c.primeManagerCA ? eaE(c.primeManagerCA) : '') + '</td><td>' + (c.primeSupplementaire ? eaE(c.primeSupplementaire) : '') + '</td>'
+        : '<td colspan="8" style="opacity:.7;">' + esc(c.motifNonEligible || '') + '</td>')
+      + '<td style="padding:3px 6px;color:#b45309;">' + esc(c.alertes.join(' · ')) + '</td></tr>'
+  })
+  h += '</tbody></table></div>' + (vus.length > 400 ? '<p style="font-size:12px;">400 premières lignes affichées sur ' + vus.length + ' : affine la recherche (l\'export contient tout).</p>' : '')
+  zone.innerHTML = h
+  const f = document.getElementById('ea-filtre'); if (f && q) { f.focus(); f.setSelectionRange(f.value.length, f.value.length) }
+}
+async function eaExporter() {
+  const d = EA.donnees; if (!d) return
+  try {
+    const X = await eaXlsx()
+    const lignes = d.lignes.slice().sort((a, b) => (a.magasin || '').localeCompare(b.magasin || '', 'fr') || (a.nom || '').localeCompare(b.nom || '', 'fr')).map(l => {
+      const c = l.calcul, s = l.salaire || {}
+      return { 'MAGASIN': l.magasin, 'MATRICULE': l.matricule, 'NOM': l.nom, 'PRENOM': l.prenom, 'DATE ENTREE': l.entree, 'POSTE': l.poste, 'DUREE TRAVAIL': s.heures == null ? null : s.heures,
+        'SALAIRE ACTUEL AU TEMPS DE TRAVAIL': s.salaireTps == null ? null : s.salaireTps, 'PRIME OBJ': s.primeObj == null ? null : s.primeObj, 'SALAIRE A 39H': s.salaire39 == null ? null : s.salaire39,
+        'CONTRAT': c.eligible ? 'Oui' : 'Non', 'CAS': c.cas, 'CRITERES STAT ATTEINTS': c.eligible ? l.resultats.statsOk + '/' + l.resultats.statsTotal : null, 'MONTANT AUGMENTATION': c.montant,
+        'AUGMENTATION SALAIRE POUR 39H': c.augFixe39, 'AUGMENTATION AU TEMPS DE TRAVAIL': c.augFixeTpsTravail, 'AUGMENTATION PRIME OBJECTIF': c.augPrime,
+        'PRIME EXCEPTIONNELLE (A TRAITER)': c.primeSupplementaire, 'PRIME SALAIRE EXPERT': c.primeExpert, 'PRIME ANNUELLE MANAGER': c.primeManagerCA,
+        'NOUVEAU SALAIRE POUR 39H': c.nouveauSalaire39, 'NOUVEAU SALAIRE AU TEMPS DE TRAVAIL': c.nouveauSalaireTpsTravail, 'NOUVELLE PRIME OBJ': c.nouvellePrimeObj,
+        'OBSERVATION': c.motifNonEligible || c.alertes.join(' | ') }
+    })
+    const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.json_to_sheet(lignes), 'Augmentations ' + (d.annee || ''))
+    X.writeFile(wb, 'Augmentations ' + (d.annee || '') + ' (résultats à fin ' + d.mois + ').xlsx')
+  } catch (e) { showToast(e.message) }
 }
 
 const MOIS_FR = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
