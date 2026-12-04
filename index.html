@@ -433,6 +433,7 @@ select,input,textarea,button{font-family:inherit}
       <hr style="margin:22px 0;opacity:.3;">
       <p style="margin:0 0 6px;"><b>4. Saisie d'un magasin (vue manager)</b> — équipe, résultats 2026 préremplis, objectif 2027, bilan</p>
       <select id="ea-mag" style="width:70%;"></select>
+      <label style="font-size:13px;display:block;margin:6px 0;">Vue : <select id="ea-vue"><option value="ar">Animateur réseau / Olivier (équipe + manager)</option><option value="manager">Manager du magasin (équipe seule)</option></select></label>
       <button type="button" class="btn-primary" onclick="eaOuvrirEquipe()">Ouvrir l'équipe</button>
       <div id="ea-equipe" style="margin-top:14px;"></div>
     </div>
@@ -984,7 +985,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.04-10'
+const APP_VERSION = '2026.12.04-11'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3695,7 +3696,7 @@ async function eaOuvrirEquipe() {
   const code = (document.getElementById('ea-mag') || {}).value, zone = document.getElementById('ea-equipe')
   if (!code) return
   zone.textContent = 'Chargement…'
-  try { EA.equipe = await eaApi('equipe?code=' + encodeURIComponent(code)); eaAfficherEquipe() } catch (e) { zone.textContent = ''; showToast(e.message) }
+  try { EA.equipe = await eaApi('equipe?code=' + encodeURIComponent(code) + '&vue=' + encodeURIComponent((document.getElementById('ea-vue') || {}).value || 'ar')); eaAfficherEquipe() } catch (e) { zone.textContent = ''; showToast(e.message) }
 }
 const EA_BILAN = [['b1', 'Comment as-tu vécu l\'année écoulée ? (Points forts et points faibles)'], ['b2', 'Quels sont les faits marquants sur lesquels tu souhaites revenir ?'], ['b3', 'Comment as-tu vécu notre relation de travail ?'], ['b4', 'Quelles sont les compétences acquises dans l\'année ? Dans quel contexte ?'], ['forts', 'a) Points forts des réalisations du collaborateur de l\'année écoulée'], ['diff', 'b) Difficultés rencontrées']]
 const EA_REUSSIR = [['r1', 'Quels sont tes objectifs professionnels ?'], ['r2', 'Selon toi, que faut-il pour les atteindre ?'], ['r3', 'Quelles évolutions envisages-tu en termes de responsabilités ? Quels sont tes atouts pour les atteindre ? Tes limites ?'], ['r4', 'Quels sont tes besoins de formation à moyen terme ?'], ['r5', 'Qu\'attends-tu de ton manager / AR ?'], ['r6', 'Que vas-tu apporter cette année ? Au magasin, à l\'équipe, à la société']]
@@ -3743,7 +3744,6 @@ function eaAfficherPersonne() {
     + '<div id="ea-contrat">'
   h += sec('1 / Objet') + '<p>Ce contrat a pour objet de définir votre augmentation pour l\'année 2027.</p>'
   h += sec('2 / Objectifs') + '<p style="font-size:13px;">Les objectifs individuels ont été déterminés par Laurent LEVY, le directeur succursales, et l\'Animateur Réseau. Il est entendu que ni la société Optical Center ni le salarié ne pourront demander une réévaluation à la hausse ou à la baisse de l\'objectif, et ce pour quelque raison que ce soit.</p>'
-    + '<label style="font-size:13px;"><b>Objectif de CA individuel pour 2027</b> (brut ; il sera proratisé si le magasin a un objectif annuel inférieur à 1 100 000 €)</label><br><input type="number" data-k="obj27" value="' + (s.objectif2027 == null ? '' : s.objectif2027) + '" style="width:160px;"' + dis + '> €'
   h += sec('3 / Bilan de l\'année 2026') + EA_BILAN.map(([k, l]) => zt(k, l, ch[k])).join('')
   h += sec('4 / Réussir l\'année 2027') + EA_REUSSIR.map(([k, l]) => zt(k, l, ch[k])).join('')
   h += sec('5 / Gratifications attribuées aux objectifs totalement atteints')
@@ -3765,7 +3765,10 @@ function eaAfficherPersonne() {
     if (expl.length) h += '<br><span style="font-size:13px;">ℹ ' + expl.join(' ') + '</span>'
     h += '<br><span style="font-size:12px;opacity:.8;">L\'intégralité de l\'augmentation n\'est effective que si le siège n\'a pas émis plus d\'un avertissement individuel sur la période. Le montant définitif sera confirmé en janvier 2027.</span></div>'
   }
-  h += sec('6 / Signatures') + '<p style="font-size:13px;">Fait à ' + esc((mag && mag.libelle) || '') + ', en double exemplaire, le ' + new Date().toLocaleDateString('fr-FR') + '. « Lu et approuvé ».</p>'
+  h += sec('6 / Objectif de CA individuel pour 2027') + '<p style="font-size:13px;">À fixer à la fin de l\'entretien, une fois le bilan et l\'augmentation discutés. Objectif brut en € (proratisé si le magasin a un objectif annuel inférieur à 1 100 000 €).</p>'
+    + '<input type="number" data-k="obj27" value="' + (s.objectif2027 == null ? '' : s.objectif2027) + '" style="width:160px;"' + dis + '> €'
+
+  h += sec('7 / Signatures') + '<p style="font-size:13px;">Fait à ' + esc((mag && mag.libelle) || '') + ', en double exemplaire, le ' + new Date().toLocaleDateString('fr-FR') + '. « Lu et approuvé ».</p>'
     + '<div style="display:flex;flex-wrap:wrap;gap:16px;">' + [['collab', p.manager ? 'Le Manager' : 'Le Collaborateur'], ...(p.manager ? [] : [['manager', 'Le Manager']])].map(([k, l]) => '<div><div style="font-size:13px;"><b>' + l + '</b></div><canvas id="ea-sig-' + k + '" width="300" height="120" style="background:#fff;border-radius:6px;touch-action:none;"></canvas><br><button type="button" onclick="eaEffacerSig(\'' + k + '\')"' + dis + '>Effacer</button></div>').join('')
     + '<div><div style="font-size:13px;"><b>L\'AR</b></div><p style="font-size:12px;opacity:.8;max-width:260px;">La signature de l\'animateur réseau est posée une seule fois, à sa validation de l\'équipe.</p></div></div></div>'
   h += '</div><button type="button" class="btn-primary" style="margin-top:18px;"' + dis + ' onclick="eaEnregistrer()">Enregistrer</button>'
