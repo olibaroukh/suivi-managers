@@ -432,6 +432,13 @@ select,input,textarea,button{font-family:inherit}
       <button type="button" class="btn-primary" onclick="eaCalculer()">Calculer les augmentations</button>
       <div id="ea-resultat" style="margin-top:14px;"></div>
       <hr style="margin:22px 0;opacity:.3;">
+      <p style="margin:0 0 6px;"><b>5. Demandes de dérogation</b> (moyenne des objectifs inférieure à 275 000 €)</p>
+      <div id="ea-derogs" style="margin-bottom:14px;"></div>
+      <p style="margin:0 0 6px;"><b>6. Ma signature</b> (appliquée automatiquement sur les contrats manager)</p>
+      <div id="ea-sig-olivier-etat" style="font-size:13px;margin-bottom:6px;"></div>
+      <canvas id="ea-sig-olivier" width="300" height="120" style="background:#fff;border-radius:6px;touch-action:none;"></canvas><br>
+      <button type="button" onclick="eaEffacerSig('olivier', EA.sigO)">Effacer</button> <button type="button" class="btn-primary" onclick="eaEnregistrerSigOlivier()">Enregistrer ma signature</button>
+      <hr style="margin:22px 0;opacity:.3;">
       </div>
       <p style="margin:0 0 6px;"><b>4. Saisie d'un magasin (vue manager)</b> — équipe, résultats 2026 préremplis, objectif 2027, bilan</p>
       <select id="ea-mag" style="width:70%;"></select>
@@ -987,7 +994,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.04-16'
+const APP_VERSION = '2026.12.04-17'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3590,7 +3597,7 @@ function openEntretienAnnuel() {
   const ok = !!eaSessionOk()
   document.getElementById('ea-login').style.display = ok ? 'none' : ''
   document.getElementById('ea-corps').style.display = ok ? '' : 'none'
-  if (ok) { const adm = eaAdmin(); document.getElementById('ea-admin').style.display = adm ? '' : 'none'; if (adm) eaEtat(); eaRemplirMagasins() }
+  if (ok) { const adm = eaAdmin(); document.getElementById('ea-admin').style.display = adm ? '' : 'none'; if (adm) { eaEtat(); eaDerogs(); eaInitSigOlivier() } eaRemplirMagasins() }
 }
 async function eaLogin() {
   try {
@@ -3610,6 +3617,30 @@ async function eaApi(chemin, opts) {
   if (res.status === 401) { state.arSession = null; state.arName = null; eaOublier(); majBoutonEntretienAnnuel(); openEntretienAnnuel(); throw new Error('Session expirée, reconnecte-toi') }
   if (!res.ok || !j.ok) throw new Error(j.error || 'Erreur ' + res.status)
   return j
+}
+async function eaDerogs() {
+  const zone = document.getElementById('ea-derogs'); if (!zone) return
+  try {
+    const j = await eaApi('derogations'), esc = escapeHtmlClient
+    zone.innerHTML = j.demandes.length ? j.demandes.map(x => '<div style="border:1px solid #d03a2a;border-radius:8px;padding:8px;margin-bottom:6px;"><b>' + esc(x.libelle || x.code) + '</b> (' + esc(x.code) + ') — moyenne ' + Number(x.moyenne).toLocaleString('fr-FR') + ' € pour un seuil de ' + Number(j.seuil).toLocaleString('fr-FR') + ' €<br><i>' + esc(x.motif || '') + '</i> — demandé par ' + esc(x.demandePar || '') + '<br><button type="button" class="btn-primary" onclick="eaDecider(\'' + esc(x.code) + '\', true)">Accorder</button> <button type="button" onclick="eaDecider(\'' + esc(x.code) + '\', false)">Refuser</button></div>').join('') : '<span style="opacity:.7;">Aucune demande en attente.</span>'
+  } catch (e) { zone.textContent = e.message }
+}
+async function eaDecider(code, accord) {
+  try { await eaApi('derogation-decision', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, accord }) }); showToast(accord ? 'Dérogation accordée' : 'Dérogation refusée'); eaDerogs(); if (EA.equipe && String(EA.equipe.code) === String(code)) eaOuvrirEquipe() } catch (e) { showToast(e.message) }
+}
+async function eaInitSigOlivier() {
+  EA.sigO = { olivier: null }
+  const cv = document.getElementById('ea-sig-olivier'); if (cv && !cv._pret) { cv._pret = true; eaPadSig(cv, 'olivier', EA.sigO) }
+  try { const j = await eaApi('signature-olivier'); document.getElementById('ea-sig-olivier-etat').innerHTML = j.signature ? '✔ Signature enregistrée : <img src="' + j.signature + '" style="background:#fff;border-radius:4px;height:40px;vertical-align:middle;"> (redessine puis enregistre pour la remplacer)' : 'Aucune signature enregistrée : le cadre « Olivier BAROUKH » des contrats manager reste vide.' } catch (e) { }
+}
+async function eaEnregistrerSigOlivier() {
+  if (!EA.sigO || !EA.sigO.olivier) { showToast('Signe d\'abord dans le cadre'); return }
+  try { await eaApi('signature-olivier', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ signature: EA.sigO.olivier }) }); showToast('Signature enregistrée'); eaInitSigOlivier() } catch (e) { showToast(e.message) }
+}
+async function eaDemanderDerog() {
+  const motif = (document.getElementById('ea-derog-motif') || {}).value || ''
+  if (!motif.trim()) { showToast('Explique pourquoi la moyenne est plus basse'); return }
+  try { await eaApi('derogation-demande', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, motif }) }); showToast('Demande envoyée à Olivier'); eaOuvrirEquipe() } catch (e) { showToast(e.message) }
 }
 async function eaEtat() {
   try {
@@ -3724,6 +3755,22 @@ function eaAfficherEquipe() {
     + '<hr style="opacity:.3;"><b>2. Elle n\'existe pas dans Suivi Stats ? La saisir à la main</b> (ex. arrivée récente, mauvais rattachement)<br>'
     + '<input id="ea-m-prenom" placeholder="Prénom" style="width:30%;"> <input id="ea-m-nom" placeholder="Nom" style="width:30%;"> <select id="ea-m-poste"><option>Opticien/vendeur</option><option>Optométriste/Contactologue</option><option>Audioprothésiste</option><option>Technicien audio</option><option>Manager</option></select> <label style="font-size:12px;">Entrée le <input type="date" id="ea-m-entree"></label> <button type="button" onclick="eaAjouterManuel()">Ajouter</button>'
     + '<p style="font-size:12px;opacity:.8;">Une personne saisie à la main n\'a pas de résultats dans Suivi Stats : l\'animateur réseau fixe son augmentation.</p></div></div>'
+  if (d.vue === 'ar' && d.moyenne && d.moyenne.valeur != null) {
+    const m = d.moyenne, dv = m.derogation, fm = n => Number(n).toLocaleString('fr-FR') + ' €'
+    let b = '<div style="margin-top:14px;padding:10px;border:1px solid ' + (m.ok ? '#16a34a' : '#d03a2a') + ';border-radius:8px;"><b>Moyenne des objectifs individuels 2027 (bruts) : ' + fm(m.valeur) + '</b> sur ' + m.n + ' collaborateur(s) — minimum demandé : ' + fm(m.seuil) + '.'
+    if (!m.sous) b += ' <span style="color:#16a34a;">✔</span>'
+    else if (m.ok) b += '<br><span style="color:#16a34a;">✔ Moyenne plus basse acceptée par Olivier.</span>'
+    else {
+      b += '<br>Seul Olivier peut accepter une moyenne plus basse, <b>avant la signature de l\'AR</b>.'
+      if (dv && dv.statut === 'demandee') b += '<br><b>Demande en attente</b> (' + esc(dv.motif || '') + ')' + (eaAdmin() ? '<br><button type="button" class="btn-primary" onclick="eaDecider(\'' + esc(String(d.code)) + '\', true)">Accorder</button> <button type="button" onclick="eaDecider(\'' + esc(String(d.code)) + '\', false)">Refuser</button>' : '')
+      else {
+        if (dv && dv.statut === 'refusee') b += '<br><span style="color:#dc2626;">Demande refusée par Olivier : relève les objectifs ou fais une nouvelle demande.</span>'
+        else if (dv && dv.statut === 'accordee') b += '<br><span style="color:#dc2626;">L\'accord précédent portait sur une moyenne plus haute : nouvelle demande nécessaire.</span>'
+        b += '<br><textarea id="ea-derog-motif" rows="2" style="width:95%;" placeholder="Pourquoi cette moyenne est-elle plus basse ? (petit magasin, effectif réduit…)"></textarea><br><button type="button" onclick="eaDemanderDerog()">Demander l\'accord d\'Olivier</button>'
+      }
+    }
+    h += b + '</div>'
+  }
   if (d.vue === 'ar') {
     if (d.validation && d.validation.valide) h += '<div style="margin-top:14px;padding:10px;border:1px solid #16a34a;border-radius:8px;">✔ <b>Équipe validée par l\'animateur réseau</b> le ' + new Date(d.validation.maj).toLocaleString('fr-FR') + '<br><img src="' + d.validation.signatureAr + '" style="background:#fff;border-radius:6px;width:240px;height:96px;"><br><button type="button" onclick="eaRouvrir()">Rouvrir la validation</button></div>'
     else h += '<div style="margin-top:14px;padding:10px;border:1px solid #d03a2a;border-radius:8px;"><b>Validation de l\'équipe par l\'animateur réseau</b><p style="font-size:13px;">En signant, tu valides l\'objectif 2027 de chaque personne ; le manager ne pourra plus les modifier. Ta signature sera reportée sur tous les contrats 2027 de l\'équipe.</p><canvas id="ea-sig-ar" width="300" height="120" style="background:#fff;border-radius:6px;touch-action:none;"></canvas><br><button type="button" onclick="eaEffacerSig(\'ar\', EA.sigAr)">Effacer</button> <button type="button" class="btn-primary" onclick="eaValider()">Valider l\'équipe</button></div>'
@@ -3801,7 +3848,7 @@ function eaConstruireContrat(p, d, sigs, maxLignes) {
   titre('2 / Objectifs'); para('Les objectifs individuels ont été déterminés par Laurent LEVY, le directeur succursales, et l\'Animateur Réseau. Il est entendu que ni la société Optical Center ni le salarié ne pourront demander une réévaluation à la hausse ou à la baisse de l\'objectif, et ce pour quelque raison que ce soit.')
   titre('3 / Bilan de l\'année 2026'); EA_BILAN.forEach(([k, l]) => qa(l, ch[k]))
   titre('4 / Réussir l\'année 2027'); EA_REUSSIR.forEach(([k, l]) => qa(l, ch[k]))
-  need(40); titre('5 / Gratifications attribuées aux objectifs totalement atteints')
+  doc.addPage(); y = 14; titre('5 / Gratifications attribuées aux objectifs totalement atteints')
   const obj27 = s.objectif2027 == null ? '' : Number(s.objectif2027).toLocaleString('fr-FR') + ' €'
   const grat = (lib, lignes) => {
     need(8 + lignes.length * 8); para(lib, { bold: true, size: 7.6, color: NOIR, after: 0.5 })
@@ -3831,7 +3878,7 @@ function eaConstruireContrat(p, d, sigs, maxLignes) {
   // signatures
   need(46); y += 2
   para('Fait à ' + magLib + ', en double exemplaire, le ' + new Date().toLocaleDateString('fr-FR') + '.', { size: 7.6, color: NOIR, after: 1.5 })
-  const cols = manager ? [['L\'AR', d.validation && d.validation.signatureAr], ['Le Manager', sigs.collab], ['Olivier BAROUKH', null]] : [['L\'AR', d.validation && d.validation.signatureAr], ['Le Collaborateur', sigs.collab], ['Le Manager', sigs.manager]]
+  const cols = manager ? [['L\'AR', d.validation && d.validation.signatureAr], ['Le Manager', sigs.collab], ['Olivier BAROUKH', d.signatureOlivier || null]] : [['L\'AR', d.validation && d.validation.signatureAr], ['Le Collaborateur', sigs.collab], ['Le Manager', sigs.manager]]
   const cw = LW / 3
   cols.forEach(([lib, img], i) => {
     const x = mar + i * cw
