@@ -985,7 +985,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.04-13'
+const APP_VERSION = '2026.12.04-14'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3709,14 +3709,42 @@ function eaAfficherEquipe() {
   let h = '<p><b>' + fait + ' / ' + d.equipe.length + ' entretiens traités</b> (signés ou marqués absents). Résultats cumulés à fin ' + esc(d.mois) + (d.projection ? ' (CA projeté à fin décembre)' : '') + '.</p>'
   d.equipe.forEach((p, i) => {
     const st = EA_STATUT[eaStatutDe(p)] || ['À faire', '#dc2626']
-    h += '<div class="search-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;" onclick="eaOuvrirPersonne(' + i + ')"><div><b>' + esc(p.prenom + ' ' + p.nom) + '</b> — ' + esc(p.poste || '') + (p.nouveau ? ' <span style="opacity:.7;">(arrivé(e) après janvier 2026)</span>' : '') + '</div><span style="color:' + st[1] + ';white-space:nowrap;">● ' + st[0] + '</span></div>'
+    h += '<div class="search-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;" onclick="eaOuvrirPersonne(' + i + ')"><div><b>' + esc(p.prenom + ' ' + p.nom) + '</b> — ' + esc(p.poste || '') + (p.nouveau ? ' <span style="opacity:.7;">(arrivé(e) après janvier 2026)</span>' : '') + (p.ajoute ? ' <span style="opacity:.7;">(ajouté(e) à la main)</span> <a href="#" onclick="event.stopPropagation(); eaRetirer(' + i + '); return false;" style="font-size:12px;">retirer</a>' : '') + '</div><span style="color:' + st[1] + ';white-space:nowrap;">● ' + st[0] + '</span></div>'
   })
+  h += '<div style="margin-top:14px;"><button type="button" onclick="document.getElementById(\'ea-ajout\').style.display = document.getElementById(\'ea-ajout\').style.display === \'none\' ? \'\' : \'none\'">＋ Une personne n\'apparaît pas dans la liste ?</button>'
+    + '<div id="ea-ajout" style="display:none;margin-top:8px;padding:10px;border:1px solid #888;border-radius:8px;"><b>1. La chercher dans le réseau</b> (nom, prénom ou matricule)<br><input type="search" id="ea-rech" oninput="eaRechercher()" placeholder="3 lettres minimum" style="width:70%;"><div id="ea-rech-res" style="margin:6px 0;"></div>'
+    + '<hr style="opacity:.3;"><b>2. Elle n\'existe pas dans Suivi Stats ? La saisir à la main</b> (ex. arrivée récente, mauvais rattachement)<br>'
+    + '<input id="ea-m-prenom" placeholder="Prénom" style="width:30%;"> <input id="ea-m-nom" placeholder="Nom" style="width:30%;"> <select id="ea-m-poste"><option>Opticien/vendeur</option><option>Optométriste/Contactologue</option><option>Audioprothésiste</option><option>Technicien audio</option><option>Manager</option></select> <label style="font-size:12px;">Entrée le <input type="date" id="ea-m-entree"></label> <button type="button" onclick="eaAjouterManuel()">Ajouter</button>'
+    + '<p style="font-size:12px;opacity:.8;">Une personne saisie à la main n\'a pas de résultats dans Suivi Stats : l\'animateur réseau fixe son augmentation.</p></div></div>'
   if (d.vue === 'ar') {
     if (d.validation && d.validation.valide) h += '<div style="margin-top:14px;padding:10px;border:1px solid #16a34a;border-radius:8px;">✔ <b>Équipe validée par l\'animateur réseau</b> le ' + new Date(d.validation.maj).toLocaleString('fr-FR') + '<br><img src="' + d.validation.signatureAr + '" style="background:#fff;border-radius:6px;width:240px;height:96px;"><br><button type="button" onclick="eaRouvrir()">Rouvrir la validation</button></div>'
     else h += '<div style="margin-top:14px;padding:10px;border:1px solid #d03a2a;border-radius:8px;"><b>Validation de l\'équipe par l\'animateur réseau</b><p style="font-size:13px;">En signant, tu valides l\'objectif 2027 de chaque personne ; le manager ne pourra plus les modifier. Ta signature sera reportée sur tous les contrats 2027 de l\'équipe.</p><canvas id="ea-sig-ar" width="300" height="120" style="background:#fff;border-radius:6px;touch-action:none;"></canvas><br><button type="button" onclick="eaEffacerSig(\'ar\', EA.sigAr)">Effacer</button> <button type="button" class="btn-primary" onclick="eaValider()">Valider l\'équipe</button></div>'
   } else if (d.validation && d.validation.valide) h += '<p style="margin-top:12px;color:#16a34a;">✔ Équipe validée par l\'animateur réseau.</p>'
   zone.innerHTML = h || '<p>Personne dans ce magasin.</p>'
   const cvAr = document.getElementById('ea-sig-ar'); if (cvAr) { EA.sigAr = { ar: null }; eaPadSig(cvAr, 'ar', EA.sigAr) }
+}
+let eaRechTimer = null
+function eaRechercher() {
+  clearTimeout(eaRechTimer)
+  eaRechTimer = setTimeout(async () => {
+    const q = (document.getElementById('ea-rech') || {}).value || '', z = document.getElementById('ea-rech-res'); if (!z) return
+    if (q.trim().length < 3) { z.innerHTML = ''; return }
+    try {
+      const j = await eaApi('rechercher?q=' + encodeURIComponent(q))
+      z.innerHTML = j.resultats.length ? j.resultats.map(x => '<div class="search-item" style="display:flex;justify-content:space-between;gap:8px;"><span>' + escapeHtmlClient(x.prenom + ' ' + x.nom) + ' — ' + escapeHtmlClient(x.poste || '') + ' (' + escapeHtmlClient(x.magasin || '') + ')</span><button type="button" onclick="eaAjouter(\'' + escapeHtmlClient(String(x.matricule)) + '\')">Ajouter ici</button></div>').join('') : '<span style="opacity:.8;">Personne trouvée : utilise la saisie à la main ci-dessous.</span>'
+    } catch (e) { showToast(e.message) }
+  }, 350)
+}
+async function eaAjouter(matricule) {
+  try { await eaApi('ajouter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, matricule, parAr: EA.equipe.vue === 'ar' }) }); showToast('Ajouté(e) à l\'équipe'); eaOuvrirEquipe() } catch (e) { showToast(e.message) }
+}
+async function eaAjouterManuel() {
+  const g = id => (document.getElementById(id) || {}).value || ''
+  try { await eaApi('ajouter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, parAr: EA.equipe.vue === 'ar', manuel: { prenom: g('ea-m-prenom'), nom: g('ea-m-nom'), poste: g('ea-m-poste'), entree: g('ea-m-entree') } }) }); showToast('Ajouté(e) à l\'équipe'); eaOuvrirEquipe() } catch (e) { showToast(e.message) }
+}
+async function eaRetirer(i) {
+  const p = EA.equipe.equipe[i]; if (!confirm('Retirer ' + p.prenom + ' ' + p.nom + ' de cette équipe ?')) return
+  try { await eaApi('retirer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, matricule: p.matricule, parAr: EA.equipe.vue === 'ar' }) }); eaOuvrirEquipe() } catch (e) { showToast(e.message) }
 }
 async function eaValider() {
   if (!EA.sigAr || !EA.sigAr.ar) { showToast('Signe d\'abord dans le cadre'); return }
@@ -3760,7 +3788,10 @@ function eaAfficherPersonne() {
   h += sec('3 / Bilan de l\'année 2026') + EA_BILAN.map(([k, l]) => zt(k, l, ch[k])).join('')
   h += sec('4 / Réussir l\'année 2027') + EA_REUSSIR.map(([k, l]) => zt(k, l, ch[k])).join('')
   h += sec('5 / Gratifications attribuées aux objectifs totalement atteints')
-  if (p.nouveau) h += '<p>Arrivé(e) après janvier 2026 : pas de contrat 2026, donc pas d\'augmentation cette année. Seul le contrat 2027 est à signer.</p>'
+  if (p.manuel) {
+    h += '<p>Personne ajoutée à la main : ses résultats ne sont pas dans Suivi Stats, donc aucune augmentation n\'est calculée automatiquement' + (p.nouveau ? ' (arrivée après janvier 2026 : en principe seul le contrat 2027 est à signer)' : '') + '. L\'animateur réseau fixe le montant.</p>'
+    if (vueAr && !p.nouveau) h += '<label style="font-size:13px;"><b>Augmentation décidée par l\'AR</b> (€ brut / mois, facultatif)</label><br><input type="number" data-k="montantManuel" value="' + (s.montantManuel == null ? '' : s.montantManuel) + '" style="width:160px;"> €'
+  } else if (p.nouveau) h += '<p>Arrivé(e) après janvier 2026 : pas de contrat 2026, donc pas d\'augmentation cette année. Seul le contrat 2027 est à signer.</p>'
   else {
     h += '<p style="font-size:13px;opacity:.85;">Résultats cumulés à fin ' + esc(d.mois) + (d.projection ? ' ; les chiffres d\'affaires sont projetés à fin décembre (cumul × 12 / mois écoulés)' : '') + '. Si un chiffre est faux, corrige-le ci-dessous en expliquant pourquoi.</p>'
     const tab = (lib, lignes, total, retenu) => '<p style="margin:12px 0 4px;"><b>' + esc(lib) + '</b>' + (retenu ? ' <span style="background:#16a34a;color:#fff;border-radius:4px;padding:1px 6px;font-size:12px;">cas retenu</span>' : '') + '</p><table style="width:100%;border-collapse:collapse;font-size:13px;"><tr style="opacity:.7;"><td>Critère</td><td>Gratification (€ brut / mois)</td><td>Résultat</td></tr>' + lignes.map(eaLigneGrat).join('') + (total ? '<tr style="border-top:1px solid #444;"><td style="padding:6px;"><b>Total possible</b></td><td style="padding:6px;"><b>' + eaE(total) + '</b></td><td></td></tr>' : '') + '</table>'
@@ -3818,7 +3849,7 @@ async function eaEnregistrer() {
   for (const k in corrections) if (!motifs[k].trim()) { showToast('Explique pourquoi « ' + k + ' » est modifié'); return }
   box.querySelectorAll('textarea[data-c]').forEach(e => { champs[e.dataset.c] = e.value })
   try {
-    const j = await eaApi('saisie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, matricule: p.matricule, parAr: EA.equipe.vue === 'ar', absent: document.getElementById('ea-absent').checked, objectif2027: v('obj27') === '' ? null : Number(v('obj27')), champs, corrections, motifs, signatures: EA.sig }) })
+    const j = await eaApi('saisie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, matricule: p.matricule, parAr: EA.equipe.vue === 'ar', absent: document.getElementById('ea-absent').checked, objectif2027: v('obj27') === '' ? null : Number(v('obj27')), montantManuel: v('montantManuel') === '' ? null : Number(v('montantManuel')), champs, corrections, motifs, signatures: EA.sig }) })
     p.saisie = { absent: document.getElementById('ea-absent').checked, objectif2027: v('obj27') === '' ? null : Number(v('obj27')), champs, corrections, motifs, signatures: Object.assign({}, EA.sig), statut: j.statut }
     showToast('Enregistré' + (j.statut === 'signe' ? ' — entretien signé' : j.statut === 'absent' ? ' — marqué absent(e)' : ''))
     eaAfficherEquipe()
