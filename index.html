@@ -438,6 +438,11 @@ select,input,textarea,button{font-family:inherit}
     </div>
   </section>
 
+  <section class="screen" id="screen-ea-personne">
+    <div class="top-nav"><button onclick="goTo('screen-entretien-annuel')">← Retour à l'équipe</button></div>
+    <div id="ea-personne"></div>
+  </section>
+
   <!-- ============ ÉCOUTE & FEEDBACK — choix de la trame (26/09) ============ -->
   <section class="screen" id="screen-efb-choix">
     <div class="top-nav"><button onclick="goTo('screen-menu')">← Retour</button></div>
@@ -979,7 +984,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.04-9'
+const APP_VERSION = '2026.12.04-10'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3692,48 +3697,110 @@ async function eaOuvrirEquipe() {
   zone.textContent = 'Chargement…'
   try { EA.equipe = await eaApi('equipe?code=' + encodeURIComponent(code)); eaAfficherEquipe() } catch (e) { zone.textContent = ''; showToast(e.message) }
 }
+const EA_BILAN = [['b1', 'Comment as-tu vécu l\'année écoulée ? (Points forts et points faibles)'], ['b2', 'Quels sont les faits marquants sur lesquels tu souhaites revenir ?'], ['b3', 'Comment as-tu vécu notre relation de travail ?'], ['b4', 'Quelles sont les compétences acquises dans l\'année ? Dans quel contexte ?'], ['forts', 'a) Points forts des réalisations du collaborateur de l\'année écoulée'], ['diff', 'b) Difficultés rencontrées']]
+const EA_REUSSIR = [['r1', 'Quels sont tes objectifs professionnels ?'], ['r2', 'Selon toi, que faut-il pour les atteindre ?'], ['r3', 'Quelles évolutions envisages-tu en termes de responsabilités ? Quels sont tes atouts pour les atteindre ? Tes limites ?'], ['r4', 'Quels sont tes besoins de formation à moyen terme ?'], ['r5', 'Qu\'attends-tu de ton manager / AR ?'], ['r6', 'Que vas-tu apporter cette année ? Au magasin, à l\'équipe, à la société']]
+const EA_STATUT = { brouillon: ['En cours', '#b45309'], signe: ['Signé', '#16a34a'], absent: ['Absent(e)', '#6b7280'], valide: ['Validé par l\'AR', '#16a34a'] }
+function eaStatutDe(p) { return (p.saisie && p.saisie.statut) || null }
 function eaAfficherEquipe() {
   const d = EA.equipe; if (!d) return
   const esc = escapeHtmlClient, zone = document.getElementById('ea-equipe')
-  let h = '<p style="font-size:12px;opacity:.75;">Résultats cumulés à fin ' + esc(d.mois) + (d.projection ? ' (CA projeté à fin décembre)' : '') + '. Les résultats sont préremplis ; en corriger un impose une explication.</p>'
+  const fait = d.equipe.filter(p => ['signe', 'absent', 'valide'].includes(eaStatutDe(p))).length
+  let h = '<p><b>' + fait + ' / ' + d.equipe.length + ' entretiens traités</b> (signés ou marqués absents). Résultats cumulés à fin ' + esc(d.mois) + (d.projection ? ' (CA projeté à fin décembre)' : '') + '.</p>'
   d.equipe.forEach((p, i) => {
-    const r = p.resultats || {}, a = p.augmentation, s = p.saisie || {}, cor = s.corrections || {}, mot = s.motifs || {}
-    const coul = ok => ok ? '#16a34a' : '#dc2626'
-    h += '<div class="search-item" style="display:block;margin-bottom:10px;" data-i="' + i + '"><b>' + esc(p.prenom + ' ' + p.nom) + '</b> — ' + esc(p.poste || '') + (s.statut === 'valide' ? ' <span style="color:#16a34a;">✔ validé par l\'AR</span>' : '')
-    if (p.nouveau) h += '<p style="font-size:13px;opacity:.8;margin:6px 0;">Arrivé(e) après janvier 2026 : pas d\'augmentation, uniquement le contrat 2027 à signer.</p>'
-    else {
-      h += '<p style="font-size:13px;margin:6px 0;">Objectif CA perso 2026 : ' + eaE(r.objectifPerso) + (r.objectifProrata != null && r.objectifProrata !== r.objectifPerso ? ' (proratisé : ' + eaE(r.objectifProrata) + ')' : '') + ' — <span style="color:' + coul(r.caPersoAtteint) + ';">' + (r.caPersoAtteint ? 'atteint' : 'non atteint') + '</span>'
-        + ' · CA magasin <span style="color:' + coul(r.caMagasinAtteint) + ';">' + (r.caMagasinAtteint ? 'atteint' : 'non atteint') + '</span> · critères stat ' + r.statsOk + '/' + r.statsTotal + '</p>'
-        + '<p style="font-size:13px;margin:6px 0;"><b>Augmentation : ' + ((a.fixe || a.primeObj) ? eaE(a.fixe + a.primeObj) + ' brut/mois (' + eaE(a.fixe) + ' sur le fixe / ' + eaE(a.primeObj) + ' sur la prime obj.)' : 'aucune sur le fixe ni sur la prime obj.') + '</b>'
-        + (a.primeSupplementaire ? ' · <b>prime exceptionnelle ' + eaE(a.primeSupplementaire) + '</b>' : '') + (a.primeExpert ? ' · <b>prime salaire expert ' + eaE(a.primeExpert) + '</b>' : '') + (a.primeManagerCA ? ' · prime annuelle manager ' + eaE(a.primeManagerCA) : '') + '</p>'
-      const mo = a.motifs || [], expl = []
-      if (a.expertCas2) expl.push('salaire expert déjà atteint : seul l\'objectif de CA individuel (cas 1) ouvre un droit à une prime ; les critères stat (cas 2) ne donnent pas d\'augmentation')
-      else if (mo.includes('expert')) expl.push('salaire expert déjà atteint : pas d\'augmentation du fixe')
-      if (mo.includes('salaire')) expl.push('le plafond de salaire est atteint : la part qui dépasse est versée en prime exceptionnelle')
-      if (mo.includes('prime')) expl.push('le plafond de la prime d\'objectif (300 €) est atteint : la part qui dépasse est versée en prime exceptionnelle')
-      if (expl.length) h += '<p style="font-size:12px;opacity:.8;margin:2px 0 6px;">ℹ ' + expl.join(' ; ') + '.</p>'
-      const champ = (k, lib, val) => '<label style="font-size:12px;">' + lib + ' (modifiable)</label><input type="number" data-k="' + k + '" data-orig="' + (val == null ? '' : Math.round(val)) + '" value="' + (cor[k] != null ? cor[k] : (val == null ? '' : Math.round(val))) + '" oninput="eaMotifAffiche(this)" style="width:140px;"> '
-        + '<input type="text" data-m="' + k + '" placeholder="Explication obligatoire" value="' + esc(mot[k] || '') + '" style="width:55%;display:' + (cor[k] != null ? '' : 'none') + ';">'
-      h += champ('caPerso', 'CA personnel 2026', r.caPerso) + '<br>' + (p.manager ? champ('caMagasin', 'CA magasin 2026', r.caMagasin) + '<br>' : '')
-    }
-    h += '<label style="font-size:12px;"><b>Objectif CA individuel 2027</b></label> <input type="number" data-k="obj27" value="' + (s.objectif2027 == null ? '' : s.objectif2027) + '" style="width:140px;"> €'
-      + '<label style="font-size:12px;display:block;margin-top:6px;">Bilan 2026 (points forts, difficultés)</label><textarea data-k="bilan" rows="2" style="width:98%;">' + esc(s.bilan || '') + '</textarea>'
-      + '<label style="font-size:12px;display:block;">Réussir 2027</label><textarea data-k="reussir" rows="2" style="width:98%;">' + esc(s.reussir || '') + '</textarea>'
-      + '<button type="button" class="btn-primary" ' + (s.statut === 'valide' ? 'disabled' : '') + ' onclick="eaEnregistrer(' + i + ', this)">Enregistrer</button></div>'
+    const st = EA_STATUT[eaStatutDe(p)] || ['À faire', '#dc2626']
+    h += '<div class="search-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;" onclick="eaOuvrirPersonne(' + i + ')"><div><b>' + esc(p.prenom + ' ' + p.nom) + '</b> — ' + esc(p.poste || '') + (p.nouveau ? ' <span style="opacity:.7;">(arrivé(e) après janvier 2026)</span>' : '') + '</div><span style="color:' + st[1] + ';white-space:nowrap;">● ' + st[0] + '</span></div>'
   })
   zone.innerHTML = h || '<p>Personne dans ce magasin.</p>'
 }
+function eaOuvrirPersonne(i) {
+  EA.i = i; EA.sig = Object.assign({ collab: null, manager: null }, (EA.equipe.equipe[i].saisie || {}).signatures || {})
+  eaAfficherPersonne(); goTo('screen-ea-personne')
+}
+function eaLigneGrat(l) {
+  const esc = escapeHtmlClient, c = l.ok ? '#16a34a' : '#dc2626'
+  let reel = ''
+  if (l.unite === '€') reel = 'Réalisé : ' + eaE(l.reel) + ' pour un objectif de ' + eaE(l.objectif) + (l.objectifBrut != null && l.objectifBrut !== l.objectif ? ' (objectif ' + eaE(l.objectifBrut) + ' proratisé selon le CA du magasin)' : '')
+  else if (l.unite === 'critères') reel = l.reel + ' critère(s) atteint(s) sur ' + l.sur + ' (3 requis : ' + l.objectif + ')'
+  else reel = l.reel == null ? 'Note non disponible' : 'Note : ' + l.reel + ' / 100 (seuil ' + l.objectif + ')'
+  if (l.unite === 'critères') reel = l.reel + ' atteint(s) sur ' + l.sur + ' — requis : ' + l.objectif
+  let h = '<tr style="border-top:1px solid #444;"><td style="padding:6px;">' + esc(l.libelle) + '<br><span style="font-size:12px;opacity:.85;">' + esc(reel) + '</span></td><td style="padding:6px;white-space:nowrap;">' + eaE(l.montant) + '</td><td style="padding:6px;color:' + c + ';font-weight:bold;">' + (l.ok ? '✔ acquis' : '✘ non acquis') + '</td></tr>'
+  if (l.criteres) {
+    h += '<tr><td colspan="3" style="padding:2px 6px 8px 22px;"><table style="width:100%;font-size:12px;border-collapse:collapse;"><tr style="opacity:.7;"><td>Critère</td><td>Objectif</td><td>Réalisé</td><td></td></tr>'
+    l.criteres.forEach(k => { h += '<tr><td>' + esc(k.libelle) + '</td><td>' + esc(String(k.objectif)) + (k.unite ? ' ' + esc(k.unite) : '') + '</td><td>' + (k.reel == null ? '–' : esc(String(k.reel))) + '</td><td style="color:' + (k.ok ? '#16a34a' : '#dc2626') + ';">' + (k.ok ? '✔' : '✘') + '</td></tr>' })
+    h += '</table></td></tr>'
+  }
+  return h
+}
+function eaAfficherPersonne() {
+  const d = EA.equipe, p = d.equipe[EA.i], esc = escapeHtmlClient, r = p.resultats || {}, a = p.augmentation, g = p.gratifications, s = p.saisie || {}, ch = s.champs || {}, cor = s.corrections || {}, mot = s.motifs || {}
+  const verrou = s.statut === 'valide', dis = verrou ? ' disabled' : ''
+  const mag = (state.magasins || []).find(m => String(m.code) === String(d.code))
+  const sec = t => '<h3 style="margin:22px 0 8px;border-bottom:1px solid #555;padding-bottom:4px;color:#fff;">' + t + '</h3>'
+  const zt = (k, lib, v) => '<label style="font-size:13px;display:block;margin-top:8px;">§ ' + lib + '</label><textarea data-c="' + k + '" rows="2" style="width:98%;"' + dis + '>' + esc(v || '') + '</textarea>'
+  let h = '<div style="color:#eee;"><h2 style="margin-bottom:2px;color:#fff;">' + esc(p.prenom + ' ' + p.nom) + '</h2><p style="margin:0;opacity:.8;">' + esc(p.poste || '') + ' — contrat annuel ' + (p.manager ? 'Manager' : 'Collaborateur') + ' 2027'
+    + (verrou ? ' · <span style="color:#16a34a;">validé par l\'AR, non modifiable</span>' : '') + '</p>'
+    + '<label style="display:block;margin:12px 0;padding:10px;border:1px solid #888;border-radius:8px;"><input type="checkbox" id="ea-absent"' + (s.absent ? ' checked' : '') + dis + '> <b>Absent(e) pendant la période des entretiens</b> (congés, arrêt…) — l\'entretien sera à faire à son retour. Cocher cette case permet de justifier que tout le monde a été traité.</label>'
+    + '<div id="ea-contrat">'
+  h += sec('1 / Objet') + '<p>Ce contrat a pour objet de définir votre augmentation pour l\'année 2027.</p>'
+  h += sec('2 / Objectifs') + '<p style="font-size:13px;">Les objectifs individuels ont été déterminés par Laurent LEVY, le directeur succursales, et l\'Animateur Réseau. Il est entendu que ni la société Optical Center ni le salarié ne pourront demander une réévaluation à la hausse ou à la baisse de l\'objectif, et ce pour quelque raison que ce soit.</p>'
+    + '<label style="font-size:13px;"><b>Objectif de CA individuel pour 2027</b> (brut ; il sera proratisé si le magasin a un objectif annuel inférieur à 1 100 000 €)</label><br><input type="number" data-k="obj27" value="' + (s.objectif2027 == null ? '' : s.objectif2027) + '" style="width:160px;"' + dis + '> €'
+  h += sec('3 / Bilan de l\'année 2026') + EA_BILAN.map(([k, l]) => zt(k, l, ch[k])).join('')
+  h += sec('4 / Réussir l\'année 2027') + EA_REUSSIR.map(([k, l]) => zt(k, l, ch[k])).join('')
+  h += sec('5 / Gratifications attribuées aux objectifs totalement atteints')
+  if (p.nouveau) h += '<p>Arrivé(e) après janvier 2026 : pas de contrat 2026, donc pas d\'augmentation cette année. Seul le contrat 2027 est à signer.</p>'
+  else {
+    h += '<p style="font-size:13px;opacity:.85;">Résultats cumulés à fin ' + esc(d.mois) + (d.projection ? ' ; les chiffres d\'affaires sont projetés à fin décembre (cumul × 12 / mois écoulés)' : '') + '. Si un chiffre est faux, corrige-le ci-dessous en expliquant pourquoi.</p>'
+    const tab = (lib, lignes, total, retenu) => '<p style="margin:12px 0 4px;"><b>' + esc(lib) + '</b>' + (retenu ? ' <span style="background:#16a34a;color:#fff;border-radius:4px;padding:1px 6px;font-size:12px;">cas retenu</span>' : '') + '</p><table style="width:100%;border-collapse:collapse;font-size:13px;"><tr style="opacity:.7;"><td>Critère</td><td>Gratification (€ brut / mois)</td><td>Résultat</td></tr>' + lignes.map(eaLigneGrat).join('') + (total ? '<tr style="border-top:1px solid #444;"><td style="padding:6px;"><b>Total possible</b></td><td style="padding:6px;"><b>' + eaE(total) + '</b></td><td></td></tr>' : '') + '</table>'
+    h += tab(g.labelCas1, g.cas1, null, g.casRetenu === 1) + tab(g.labelCas2, g.cas2, g.totalCas2, g.casRetenu === 2)
+    const champ = (k, lib, val) => '<label style="font-size:12px;">' + lib + ' (modifiable)</label><input type="number" data-k="' + k + '" data-orig="' + (val == null ? '' : Math.round(val)) + '" value="' + (cor[k] != null ? cor[k] : (val == null ? '' : Math.round(val))) + '" oninput="eaMotifAffiche(this)" style="width:140px;"' + dis + '> '
+      + '<input type="text" data-m="' + k + '" placeholder="Explication obligatoire" value="' + esc(mot[k] || '') + '" style="width:50%;display:' + (cor[k] != null ? '' : 'none') + ';"' + dis + '><br>'
+    h += '<div style="margin-top:10px;">' + champ('caPerso', 'CA personnel 2026', r.caPerso) + (p.manager ? champ('caMagasin', 'CA magasin 2026', r.caMagasin) : '') + '</div>'
+    h += '<div style="margin-top:14px;padding:12px;border:2px solid #d03a2a;border-radius:8px;"><b>Augmentation 2027 : ' + ((a.fixe || a.primeObj) ? eaE(a.fixe + a.primeObj) + ' brut / mois, dont ' + eaE(a.fixe) + ' sur le salaire fixe (70 %) et ' + eaE(a.primeObj) + ' sur la prime d\'objectif (30 %)' : 'aucune augmentation du fixe ni de la prime d\'objectif') + '</b>'
+      + (a.primeSupplementaire ? '<br>+ prime exceptionnelle : <b>' + eaE(a.primeSupplementaire) + '</b> (versée une fois)' : '') + (a.primeExpert ? '<br>+ prime salaire expert : <b>' + eaE(a.primeExpert) + '</b> (versée fin janvier 2027)' : '') + (a.primeManagerCA ? '<br>+ prime annuelle manager (1/1000 du CA encaissé, magasin à 100 % ou plus) : <b>' + eaE(a.primeManagerCA) + '</b>' : '')
+    const mo = a.motifs || [], expl = []
+    if (a.expertCas2) expl.push('Le salaire expert est déjà atteint : seul l\'objectif de CA (cas 1) ouvre un droit à une prime. Les critères stat (cas 2) ne donnent pas d\'augmentation.')
+    else if (mo.includes('expert')) expl.push('Le salaire expert est déjà atteint : pas d\'augmentation du fixe.')
+    if (mo.includes('salaire')) expl.push('Le plafond de salaire du poste est atteint : la part qui le dépasse est versée en prime exceptionnelle.')
+    if (mo.includes('prime')) expl.push('Le plafond de la prime d\'objectif (300 € / mois) est atteint : la part qui le dépasse est versée en prime exceptionnelle.')
+    if (expl.length) h += '<br><span style="font-size:13px;">ℹ ' + expl.join(' ') + '</span>'
+    h += '<br><span style="font-size:12px;opacity:.8;">L\'intégralité de l\'augmentation n\'est effective que si le siège n\'a pas émis plus d\'un avertissement individuel sur la période. Le montant définitif sera confirmé en janvier 2027.</span></div>'
+  }
+  h += sec('6 / Signatures') + '<p style="font-size:13px;">Fait à ' + esc((mag && mag.libelle) || '') + ', en double exemplaire, le ' + new Date().toLocaleDateString('fr-FR') + '. « Lu et approuvé ».</p>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:16px;">' + [['collab', p.manager ? 'Le Manager' : 'Le Collaborateur'], ...(p.manager ? [] : [['manager', 'Le Manager']])].map(([k, l]) => '<div><div style="font-size:13px;"><b>' + l + '</b></div><canvas id="ea-sig-' + k + '" width="300" height="120" style="background:#fff;border-radius:6px;touch-action:none;"></canvas><br><button type="button" onclick="eaEffacerSig(\'' + k + '\')"' + dis + '>Effacer</button></div>').join('')
+    + '<div><div style="font-size:13px;"><b>L\'AR</b></div><p style="font-size:12px;opacity:.8;max-width:260px;">La signature de l\'animateur réseau est posée une seule fois, à sa validation de l\'équipe.</p></div></div></div>'
+  h += '</div><button type="button" class="btn-primary" style="margin-top:18px;"' + dis + ' onclick="eaEnregistrer()">Enregistrer</button>'
+  document.getElementById('ea-personne').innerHTML = h
+  document.getElementById('ea-absent').onchange = function () { document.getElementById('ea-contrat').style.opacity = this.checked ? .35 : 1 }
+  document.getElementById('ea-contrat').style.opacity = s.absent ? .35 : 1
+  for (const k of ['collab', 'manager']) { const cv = document.getElementById('ea-sig-' + k); if (cv && !verrou) eaPadSig(cv, k); else if (cv && EA.sig[k]) eaDessineSig(cv, EA.sig[k]) }
+}
+function eaDessineSig(cv, url) { const im = new Image(); im.onload = () => cv.getContext('2d').drawImage(im, 0, 0); im.src = url }
+function eaPadSig(cv, k) {
+  const x = cv.getContext('2d'); x.lineWidth = 2; x.lineCap = 'round'; x.strokeStyle = '#111'
+  if (EA.sig[k]) eaDessineSig(cv, EA.sig[k])
+  let dessine = false
+  const pos = e => { const b = cv.getBoundingClientRect(), t = e.touches ? e.touches[0] : e; return [(t.clientX - b.left) * cv.width / b.width, (t.clientY - b.top) * cv.height / b.height] }
+  const debut = e => { e.preventDefault(); dessine = true; const [a, b] = pos(e); x.beginPath(); x.moveTo(a, b) }
+  const trait = e => { if (!dessine) return; e.preventDefault(); const [a, b] = pos(e); x.lineTo(a, b); x.stroke() }
+  const fin = () => { if (dessine) { dessine = false; EA.sig[k] = cv.toDataURL('image/png') } }
+  cv.addEventListener('mousedown', debut); cv.addEventListener('mousemove', trait); window.addEventListener('mouseup', fin)
+  cv.addEventListener('touchstart', debut, { passive: false }); cv.addEventListener('touchmove', trait, { passive: false }); cv.addEventListener('touchend', fin)
+}
+function eaEffacerSig(k) { const cv = document.getElementById('ea-sig-' + k); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); EA.sig[k] = null }
 function eaMotifAffiche(inp) {
   const m = inp.parentNode.querySelector('[data-m="' + inp.dataset.k + '"]'); if (m) m.style.display = inp.value !== inp.dataset.orig ? '' : 'none'
 }
-async function eaEnregistrer(i, btn) {
-  const p = EA.equipe.equipe[i], box = btn.parentNode, v = k => { const e = box.querySelector('[data-k="' + k + '"]'); return e ? e.value : '' }
-  const corrections = {}, motifs = {}
+async function eaEnregistrer() {
+  const p = EA.equipe.equipe[EA.i], box = document.getElementById('ea-personne'), v = k => { const e = box.querySelector('[data-k="' + k + '"]'); return e ? e.value : '' }
+  const corrections = {}, motifs = {}, champs = {}
   box.querySelectorAll('input[data-orig]').forEach(e => { if (e.value !== e.dataset.orig) { corrections[e.dataset.k] = e.value === '' ? null : Number(e.value); motifs[e.dataset.k] = (box.querySelector('[data-m="' + e.dataset.k + '"]') || {}).value || '' } })
   for (const k in corrections) if (!motifs[k].trim()) { showToast('Explique pourquoi « ' + k + ' » est modifié'); return }
+  box.querySelectorAll('textarea[data-c]').forEach(e => { champs[e.dataset.c] = e.value })
   try {
-    await eaApi('saisie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, matricule: p.matricule, objectif2027: v('obj27') === '' ? null : Number(v('obj27')), bilan: v('bilan'), reussir: v('reussir'), corrections, motifs }) })
-    showToast('Enregistré')
+    const j = await eaApi('saisie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, matricule: p.matricule, absent: document.getElementById('ea-absent').checked, objectif2027: v('obj27') === '' ? null : Number(v('obj27')), champs, corrections, motifs, signatures: EA.sig }) })
+    p.saisie = { absent: document.getElementById('ea-absent').checked, objectif2027: v('obj27') === '' ? null : Number(v('obj27')), champs, corrections, motifs, signatures: Object.assign({}, EA.sig), statut: j.statut }
+    showToast('Enregistré' + (j.statut === 'signe' ? ' — entretien signé' : j.statut === 'absent' ? ' — marqué absent(e)' : ''))
+    eaAfficherEquipe()
   } catch (e) { showToast(e.message) }
 }
 
