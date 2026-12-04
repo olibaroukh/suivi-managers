@@ -425,7 +425,9 @@ select,input,textarea,button{font-family:inherit}
       <p id="ea-etat" style="font-size:13px;opacity:.8;"></p>
       <label for="ea-fichier"><b>1. Tableau des salaires</b> (Excel : MATRICULE, NOM, PRENOM, MAGASIN, OPTICIEN /AUDIO, DUREE TRAVAIL, SALAIRE ACTUEL AU TEMPS DE TRAVAIL, PRIME OBJ, SALAIRE A 39H)</label>
       <input type="file" id="ea-fichier" accept=".xlsx,.xls" onchange="eaImporter(this)">
-      <p style="margin:14px 0 6px;"><b>2. Résultats 2026</b> : lus dans Suivi Stats (cumul à fin du dernier mois enregistré).</p>
+      <label for="ea-fichier-obj" style="display:block;margin-top:14px;"><b>2. Nombre d'objectifs atteints par magasin</b> (Excel : une colonne code magasin, une colonne nombre d'objectifs — facultatif, sinon décompte automatique)</label>
+      <input type="file" id="ea-fichier-obj" accept=".xlsx,.xls" onchange="eaImporterObjectifs(this)">
+      <p style="margin:14px 0 6px;"><b>3. Résultats 2026</b> : lus dans Suivi Stats (cumul à fin du dernier mois enregistré).</p>
       <button type="button" class="btn-primary" onclick="eaCalculer()">Calculer les augmentations</button>
       <div id="ea-resultat" style="margin-top:14px;"></div>
     </div>
@@ -972,8 +974,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.04-4'
-const SW_VERSION = '2026.12.04-4'
+const APP_VERSION = '2026.12.04-5'
+const SW_VERSION = '2026.12.04-5'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -3598,7 +3600,9 @@ async function eaEtat() {
   try {
     const j = await eaApi('etat')
     const d = j.maj ? new Date(j.maj).toLocaleString('fr-FR') : null
-    document.getElementById('ea-etat').textContent = j.salaires ? j.salaires + ' salariés dans le tableau des salaires (importé le ' + d + ').' : 'Aucun tableau de salaires importé.'
+    const d2 = j.majObjectifs ? new Date(j.majObjectifs).toLocaleString('fr-FR') : null
+    document.getElementById('ea-etat').textContent = (j.salaires ? j.salaires + ' salariés dans le tableau des salaires (importé le ' + d + ').' : 'Aucun tableau de salaires importé.')
+      + ' ' + (j.objectifs ? j.objectifs + ' magasins dans le tableau des objectifs atteints (importé le ' + d2 + ').' : 'Pas de tableau d\'objectifs atteints : décompte automatique.')
   } catch (e) { showToast(e.message) }
 }
 function eaXlsx() {
@@ -3621,6 +3625,23 @@ async function eaImporter(input) {
     if (!lignes.length) throw new Error('Colonnes non reconnues (MATRICULE, SALAIRE A 39H…)')
     const j = await eaApi('salaires-import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lignes }) })
     showToast(j.nb + ' salariés importés'); eaEtat()
+  } catch (e) { showToast(e.message) } finally { input.value = '' }
+}
+async function eaImporterObjectifs(input) {
+  const f = input.files && input.files[0]; if (!f) return
+  try {
+    const X = await eaXlsx()
+    const wb = X.read(await f.arrayBuffer(), { type: 'array' })
+    const rows = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: null, raw: true })
+    if (!rows.length) throw new Error('Fichier vide')
+    const cols = Object.keys(rows[0])
+    // Colonne « code » : nom contenant « code », sinon « magasin » ; colonne « nombre » : nom contenant « objectif » ou « nb » / « nombre »
+    const colCode = cols.find(c => /code/.test(eaNorm(c))) || cols.find(c => /magasin|site|centre/.test(eaNorm(c)))
+    const colNb = cols.find(c => /objectif/.test(eaNorm(c)) && !/code/.test(eaNorm(c))) || cols.find(c => /^(nb|nombre)/.test(eaNorm(c)))
+    if (!colCode || !colNb) throw new Error('Colonnes non reconnues (' + cols.slice(0, 6).join(', ') + ')')
+    const lignes = rows.map(r => ({ code: r[colCode], nb: r[colNb] })).filter(l => l.code != null && l.nb != null)
+    const j = await eaApi('objectifs-import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lignes }) })
+    showToast(j.nb + ' magasins importés (colonnes « ' + colCode + ' » et « ' + colNb + ' »)'); eaEtat()
   } catch (e) { showToast(e.message) } finally { input.value = '' }
 }
 const eaE = n => n == null ? '–' : (Math.round(n * 100) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' €'
