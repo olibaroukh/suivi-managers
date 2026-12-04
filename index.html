@@ -985,7 +985,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.04-14'
+const APP_VERSION = '2026.12.04-15'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3706,7 +3706,7 @@ function eaAfficherEquipe() {
   const d = EA.equipe; if (!d) return
   const esc = escapeHtmlClient, zone = document.getElementById('ea-equipe')
   const fait = d.equipe.filter(p => ['signe', 'absent'].includes(eaStatutDe(p))).length
-  let h = '<p><b>' + fait + ' / ' + d.equipe.length + ' entretiens traités</b> (signés ou marqués absents). Résultats cumulés à fin ' + esc(d.mois) + (d.projection ? ' (CA projeté à fin décembre)' : '') + '.</p>'
+  let h = '<p><b>' + fait + ' / ' + d.equipe.length + ' entretiens traités</b> (signés ou marqués absents)' + (d.enveloppe ? ' · enveloppe de l\'AR : ' + eaE(d.enveloppe.utilise) + ' / ' + eaE(d.enveloppe.plafond) + ' utilisés' : '') + '. Résultats cumulés à fin ' + esc(d.mois) + (d.projection ? ' (CA projeté à fin décembre)' : '') + '.</p>'
   d.equipe.forEach((p, i) => {
     const st = EA_STATUT[eaStatutDe(p)] || ['À faire', '#dc2626']
     h += '<div class="search-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;" onclick="eaOuvrirPersonne(' + i + ')"><div><b>' + esc(p.prenom + ' ' + p.nom) + '</b> — ' + esc(p.poste || '') + (p.nouveau ? ' <span style="opacity:.7;">(arrivé(e) après janvier 2026)</span>' : '') + (p.ajoute ? ' <span style="opacity:.7;">(ajouté(e) à la main)</span> <a href="#" onclick="event.stopPropagation(); eaRetirer(' + i + '); return false;" style="font-size:12px;">retirer</a>' : '') + '</div><span style="color:' + st[1] + ';white-space:nowrap;">● ' + st[0] + '</span></div>'
@@ -3745,6 +3745,14 @@ async function eaAjouterManuel() {
 async function eaRetirer(i) {
   const p = EA.equipe.equipe[i]; if (!confirm('Retirer ' + p.prenom + ' ' + p.nom + ' de cette équipe ?')) return
   try { await eaApi('retirer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, matricule: p.matricule, parAr: EA.equipe.vue === 'ar' }) }); eaOuvrirEquipe() } catch (e) { showToast(e.message) }
+}
+async function eaEnveloppe() {
+  const p = EA.equipe.equipe[EA.i], g = id => Number((document.getElementById(id) || {}).value || 0)
+  try {
+    const j = await eaApi('enveloppe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, matricule: p.matricule, fixe: g('ea-env-fixe'), prime: g('ea-env-prime') }) })
+    EA.equipe.enveloppe = j.enveloppe; p.saisie = Object.assign(p.saisie || {}, { enveloppe: (g('ea-env-fixe') || g('ea-env-prime')) ? { fixe: g('ea-env-fixe'), prime: g('ea-env-prime') } : null })
+    showToast('Enveloppe mise à jour'); eaAfficherPersonne(); eaAfficherEquipe()
+  } catch (e) { showToast(e.message) }
 }
 async function eaValider() {
   if (!EA.sigAr || !EA.sigAr.ar) { showToast('Signe d\'abord dans le cadre'); return }
@@ -3813,6 +3821,14 @@ function eaAfficherPersonne() {
     }
     h += '<br><span style="font-size:12px;opacity:.8;">L\'intégralité de l\'augmentation n\'est effective que si le siège n\'a pas émis plus d\'un avertissement individuel sur la période. Le montant définitif sera confirmé en janvier 2027.</span></div>'
   }
+  if (vueAr && p.enveloppeMarges) {
+    const mg = p.enveloppeMarges, ev = d.enveloppe || { utilise: 0, plafond: 260 }, cur = s.enveloppe || {}
+    h += '<div style="margin-top:14px;padding:10px;border:1px dashed #888;border-radius:8px;font-size:13px;"><b>Enveloppe de l\'animateur réseau</b> — ' + eaE(ev.utilise) + ' déjà répartis sur ' + eaE(ev.plafond) + ' (reste ' + eaE(ev.plafond - ev.utilise) + ', tous magasins de l\'AR confondus)<br>'
+    if (!mg.eligible) h += '<span style="opacity:.85;">Aucun complément possible : ' + esc(mg.motif || 'salaire expert') + '.</span>'
+    else h += '<label>Sur le fixe (€ / mois)</label> <input type="number" step="0.01" min="0" id="ea-env-fixe" value="' + (cur.fixe || '') + '" style="width:100px;"> ' + (mg.fixe != null ? '<span style="opacity:.8;">max ' + eaE(mg.fixe) + '</span>' : '') + ' &nbsp; <label>Sur la prime d\'objectif (€ / mois)</label> <input type="number" step="0.01" min="0" id="ea-env-prime" value="' + (cur.prime || '') + '" style="width:100px;"> ' + (mg.prime != null ? '<span style="opacity:.8;">max ' + eaE(mg.prime) + '</span>' : '') + ' <button type="button" onclick="eaEnveloppe()">Attribuer</button>'
+      + (mg.motif ? '<br><span style="color:#f59e0b;">⚠ ' + esc(mg.motif) + '</span>' : '') + '<br><span style="font-size:12px;opacity:.8;">Au choix de l\'AR, dans la limite des plafonds (salaire expert, prime d\'objectif 300 €). Laisse vide pour retirer.</span>'
+    h += '</div>'
+  }
   h += sec('6 / Objectif de CA individuel pour 2027') + '<p style="font-size:13px;">À fixer à la fin de l\'entretien, une fois le bilan et l\'augmentation discutés. Objectif brut en € (proratisé si le magasin a un objectif annuel inférieur à 1 100 000 €).</p>'
     + '<input type="number" data-k="obj27" value="' + (s.objectif2027 == null ? '' : s.objectif2027) + '" style="width:160px;"' + disObj + '> €'
 
@@ -3866,7 +3882,7 @@ async function eaExporter() {
         'SALAIRE ACTUEL AU TEMPS DE TRAVAIL': s.salaireTps == null ? null : s.salaireTps, 'PRIME OBJ': s.primeObj == null ? null : s.primeObj, 'SALAIRE A 39H': s.salaire39 == null ? null : s.salaire39,
         'CONTRAT': c.eligible ? 'Oui' : 'Non', 'CAS': c.cas, 'CRITERES STAT ATTEINTS': c.eligible ? l.resultats.statsOk + '/' + l.resultats.statsTotal : null, 'MONTANT AUGMENTATION': c.montant,
         'AUGMENTATION SALAIRE POUR 39H': c.augFixe39, 'AUGMENTATION AU TEMPS DE TRAVAIL': c.augFixeTpsTravail, 'AUGMENTATION PRIME OBJECTIF': c.augPrime,
-        'PRIME EXCEPTIONNELLE': c.primeSupplementaire, 'DONT SUR DEPASSEMENT SALAIRE': c.primeExcFixe, 'DONT SUR DEPASSEMENT PRIME OBJ': c.primeExcPrime, 'PRIME SALAIRE EXPERT': c.primeExpert, 'PRIME ANNUELLE MANAGER': c.primeManagerCA,
+        'PRIME EXCEPTIONNELLE': c.primeSupplementaire, 'DONT SUR DEPASSEMENT SALAIRE': c.primeExcFixe, 'DONT SUR DEPASSEMENT PRIME OBJ': c.primeExcPrime, 'ENVELOPPE AR SUR LE FIXE': l.enveloppe ? l.enveloppe.fixe : null, 'ENVELOPPE AR SUR LA PRIME OBJ': l.enveloppe ? l.enveloppe.prime : null, 'PRIME SALAIRE EXPERT': c.primeExpert, 'PRIME ANNUELLE MANAGER': c.primeManagerCA,
         'NOUVEAU SALAIRE POUR 39H': c.nouveauSalaire39, 'NOUVEAU SALAIRE AU TEMPS DE TRAVAIL': c.nouveauSalaireTpsTravail, 'NOUVELLE PRIME OBJ': c.nouvellePrimeObj,
         'OBSERVATION': c.motifNonEligible || c.alertes.join(' | ') }
     })
