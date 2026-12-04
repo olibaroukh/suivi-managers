@@ -430,6 +430,11 @@ select,input,textarea,button{font-family:inherit}
       <p style="margin:14px 0 6px;"><b>3. Résultats 2026</b> : lus dans Suivi Stats (cumul à fin du dernier mois enregistré).</p>
       <button type="button" class="btn-primary" onclick="eaCalculer()">Calculer les augmentations</button>
       <div id="ea-resultat" style="margin-top:14px;"></div>
+      <hr style="margin:22px 0;opacity:.3;">
+      <p style="margin:0 0 6px;"><b>4. Saisie d'un magasin (vue manager)</b> — équipe, résultats 2026 préremplis, objectif 2027, bilan</p>
+      <select id="ea-mag" style="width:70%;"></select>
+      <button type="button" class="btn-primary" onclick="eaOuvrirEquipe()">Ouvrir l'équipe</button>
+      <div id="ea-equipe" style="margin-top:14px;"></div>
     </div>
   </section>
 
@@ -974,7 +979,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.04-6'
+const APP_VERSION = '2026.12.04-7'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3574,7 +3579,7 @@ function openEntretienAnnuel() {
   const ok = !!eaSessionOk()
   document.getElementById('ea-login').style.display = ok ? 'none' : ''
   document.getElementById('ea-corps').style.display = ok ? '' : 'none'
-  if (ok) eaEtat()
+  if (ok) { eaEtat(); eaRemplirMagasins() }
 }
 async function eaLogin() {
   try {
@@ -3675,6 +3680,58 @@ function eaAfficher() {
   zone.innerHTML = h
   const f = document.getElementById('ea-filtre'); if (f && q) { f.focus(); f.setSelectionRange(f.value.length, f.value.length) }
 }
+// ---- Saisie manager (04/12/2026) : équipe d'un magasin, sans aucun salaire ----
+function eaRemplirMagasins() {
+  const s = document.getElementById('ea-mag'); if (!s || s.options.length) return
+  const l = (state.magasins || []).slice().sort((a, b) => (a.libelle || '').localeCompare(b.libelle || '', 'fr'))
+  s.innerHTML = l.map(m => '<option value="' + escapeHtmlClient(String(m.code)) + '">' + escapeHtmlClient(m.libelle || m.code) + '</option>').join('')
+}
+async function eaOuvrirEquipe() {
+  const code = (document.getElementById('ea-mag') || {}).value, zone = document.getElementById('ea-equipe')
+  if (!code) return
+  zone.textContent = 'Chargement…'
+  try { EA.equipe = await eaApi('equipe?code=' + encodeURIComponent(code)); eaAfficherEquipe() } catch (e) { zone.textContent = ''; showToast(e.message) }
+}
+function eaAfficherEquipe() {
+  const d = EA.equipe; if (!d) return
+  const esc = escapeHtmlClient, zone = document.getElementById('ea-equipe')
+  let h = '<p style="font-size:12px;opacity:.75;">Résultats cumulés à fin ' + esc(d.mois) + (d.projection ? ' (CA projeté à fin décembre)' : '') + '. Les résultats sont préremplis ; en corriger un impose une explication.</p>'
+  d.equipe.forEach((p, i) => {
+    const r = p.resultats || {}, a = p.augmentation, s = p.saisie || {}, cor = s.corrections || {}, mot = s.motifs || {}
+    const fixe = a ? a.montant * 0.7 : 0, prime = a ? a.montant * 0.3 : 0
+    const coul = ok => ok ? '#16a34a' : '#dc2626'
+    h += '<div class="search-item" style="display:block;margin-bottom:10px;" data-i="' + i + '"><b>' + esc(p.prenom + ' ' + p.nom) + '</b> — ' + esc(p.poste || '') + (s.statut === 'valide' ? ' <span style="color:#16a34a;">✔ validé par l\'AR</span>' : '')
+    if (p.nouveau) h += '<p style="font-size:13px;opacity:.8;margin:6px 0;">Arrivé(e) après janvier 2026 : pas d\'augmentation, uniquement le contrat 2027 à signer.</p>'
+    else {
+      h += '<p style="font-size:13px;margin:6px 0;">Objectif CA perso 2026 : ' + eaE(r.objectifPerso) + (r.objectifProrata != null && r.objectifProrata !== r.objectifPerso ? ' (proratisé : ' + eaE(r.objectifProrata) + ')' : '') + ' — <span style="color:' + coul(r.caPersoAtteint) + ';">' + (r.caPersoAtteint ? 'atteint' : 'non atteint') + '</span>'
+        + ' · CA magasin <span style="color:' + coul(r.caMagasinAtteint) + ';">' + (r.caMagasinAtteint ? 'atteint' : 'non atteint') + '</span> · critères stat ' + r.statsOk + '/' + r.statsTotal + '</p>'
+        + '<p style="font-size:13px;margin:6px 0;"><b>Augmentation : ' + (a.montant ? eaE(a.montant) + ' brut/mois (' + eaE(fixe) + ' fixe / ' + eaE(prime) + ' prime obj.)' : 'aucune') + '</b>'
+        + (a.primeExpert ? ' · prime expert ' + eaE(a.primeExpert) : '') + (a.primeSupplementaire ? ' · prime exceptionnelle ' + eaE(a.primeSupplementaire) : '') + (a.primeManagerCA ? ' · prime annuelle manager ' + eaE(a.primeManagerCA) : '') + '</p>'
+      const champ = (k, lib, val) => '<label style="font-size:12px;">' + lib + ' (modifiable)</label><input type="number" data-k="' + k + '" data-orig="' + (val == null ? '' : Math.round(val)) + '" value="' + (cor[k] != null ? cor[k] : (val == null ? '' : Math.round(val))) + '" oninput="eaMotifAffiche(this)" style="width:140px;"> '
+        + '<input type="text" data-m="' + k + '" placeholder="Explication obligatoire" value="' + esc(mot[k] || '') + '" style="width:55%;display:' + (cor[k] != null ? '' : 'none') + ';">'
+      h += champ('caPerso', 'CA personnel 2026', r.caPerso) + '<br>' + (p.manager ? champ('caMagasin', 'CA magasin 2026', r.caMagasin) + '<br>' : '')
+    }
+    h += '<label style="font-size:12px;"><b>Objectif CA individuel 2027</b></label> <input type="number" data-k="obj27" value="' + (s.objectif2027 == null ? '' : s.objectif2027) + '" style="width:140px;"> €'
+      + '<label style="font-size:12px;display:block;margin-top:6px;">Bilan 2026 (points forts, difficultés)</label><textarea data-k="bilan" rows="2" style="width:98%;">' + esc(s.bilan || '') + '</textarea>'
+      + '<label style="font-size:12px;display:block;">Réussir 2027</label><textarea data-k="reussir" rows="2" style="width:98%;">' + esc(s.reussir || '') + '</textarea>'
+      + '<button type="button" class="btn-primary" ' + (s.statut === 'valide' ? 'disabled' : '') + ' onclick="eaEnregistrer(' + i + ', this)">Enregistrer</button></div>'
+  })
+  zone.innerHTML = h || '<p>Personne dans ce magasin.</p>'
+}
+function eaMotifAffiche(inp) {
+  const m = inp.parentNode.querySelector('[data-m="' + inp.dataset.k + '"]'); if (m) m.style.display = inp.value !== inp.dataset.orig ? '' : 'none'
+}
+async function eaEnregistrer(i, btn) {
+  const p = EA.equipe.equipe[i], box = btn.parentNode, v = k => { const e = box.querySelector('[data-k="' + k + '"]'); return e ? e.value : '' }
+  const corrections = {}, motifs = {}
+  box.querySelectorAll('input[data-orig]').forEach(e => { if (e.value !== e.dataset.orig) { corrections[e.dataset.k] = e.value === '' ? null : Number(e.value); motifs[e.dataset.k] = (box.querySelector('[data-m="' + e.dataset.k + '"]') || {}).value || '' } })
+  for (const k in corrections) if (!motifs[k].trim()) { showToast('Explique pourquoi « ' + k + ' » est modifié'); return }
+  try {
+    await eaApi('saisie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, matricule: p.matricule, objectif2027: v('obj27') === '' ? null : Number(v('obj27')), bilan: v('bilan'), reussir: v('reussir'), corrections, motifs }) })
+    showToast('Enregistré')
+  } catch (e) { showToast(e.message) }
+}
+
 async function eaExporter() {
   const d = EA.donnees; if (!d) return
   try {
