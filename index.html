@@ -974,8 +974,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.04-5'
-const SW_VERSION = '2026.12.04-5'
+const APP_VERSION = '2026.12.04-6'
+const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -3663,11 +3663,11 @@ function eaAfficher() {
     + '<label style="font-size:13px;"><input type="checkbox" id="ea-alertes" onchange="eaAfficher()"' + (seulAl ? ' checked' : '') + '> avec alertes</label> '
     + '<button type="button" class="btn-primary" onclick="eaExporter()">Exporter Excel</button>'
     + '<div style="overflow-x:auto;margin-top:10px;"><table style="border-collapse:collapse;font-size:12px;width:100%;"><thead><tr style="text-align:left;background:#eee;color:#111;">'
-    + ['Magasin', 'Nom', 'Poste', 'Cas', 'Critères', 'Augmentation', 'Nv salaire 39 h', 'Nv prime obj.', 'Prime expert', 'Prime manager', 'Prime except.', 'Alertes'].map(t => '<th style="padding:6px 8px;color:#111;background:#eee;font-weight:700;vertical-align:bottom;">' + t + '</th>').join('') + '</tr></thead><tbody>'
+    + ['Magasin', 'Nom', 'Poste', 'Cas', 'Critères', 'Augmentation fixe / prime', 'Nv salaire 39 h', 'Nv prime obj.', 'Prime expert', 'Prime manager', 'Prime except.', 'Alertes'].map(t => '<th style="padding:6px 8px;color:#111;background:#eee;font-weight:700;vertical-align:bottom;">' + t + '</th>').join('') + '</tr></thead><tbody>'
   vus.slice(0, 400).forEach(l => {
     const c = l.calcul, r = l.resultats
     h += '<tr style="border-top:1px solid #ddd;"><td style="padding:3px 6px;">' + esc(l.magasin) + '</td><td style="padding:3px 6px;">' + esc(l.nom + ' ' + l.prenom) + '</td><td style="padding:3px 6px;">' + esc(l.poste) + '</td>'
-      + (c.eligible ? '<td style="padding:3px 6px;">' + c.cas + '</td><td style="padding:3px 6px;">' + r.statsOk + '/' + r.statsTotal + '</td><td><b>' + eaE(c.montant) + '</b></td><td>' + eaE(c.nouveauSalaire39) + '</td><td>' + eaE(c.nouvellePrimeObj) + '</td><td>' + (c.primeExpert ? eaE(c.primeExpert) : '') + '</td><td>' + (c.primeManagerCA ? eaE(c.primeManagerCA) : '') + '</td><td>' + (c.primeSupplementaire ? eaE(c.primeSupplementaire) : '') + '</td>'
+      + (c.eligible ? '<td style="padding:3px 6px;">' + c.cas + '</td><td style="padding:3px 6px;">' + r.statsOk + '/' + r.statsTotal + '</td><td style="white-space:nowrap;"><b>' + eaE(Math.round(c.montant * 70) / 100) + ' / ' + eaE(Math.round(c.montant * 30) / 100) + '</b></td><td>' + eaE(c.nouveauSalaire39) + '</td><td>' + eaE(c.nouvellePrimeObj) + '</td><td>' + (c.primeExpert ? eaE(c.primeExpert) : '') + '</td><td>' + (c.primeManagerCA ? eaE(c.primeManagerCA) : '') + '</td><td>' + (c.primeSupplementaire ? eaE(c.primeSupplementaire) : '') + '</td>'
         : '<td colspan="8" style="opacity:.7;">' + esc(c.motifNonEligible || '') + '</td>')
       + '<td style="padding:3px 6px;color:#b45309;">' + esc(c.alertes.join(' · ')) + '</td></tr>'
   })
