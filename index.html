@@ -985,7 +985,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.04-11'
+const APP_VERSION = '2026.12.04-12'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3737,7 +3737,7 @@ function eaAfficherPersonne() {
   const verrou = s.statut === 'valide', dis = verrou ? ' disabled' : ''
   const mag = (state.magasins || []).find(m => String(m.code) === String(d.code))
   const sec = t => '<h3 style="margin:22px 0 8px;border-bottom:1px solid #555;padding-bottom:4px;color:#fff;">' + t + '</h3>'
-  const zt = (k, lib, v) => '<label style="font-size:13px;display:block;margin-top:8px;">§ ' + lib + '</label><textarea data-c="' + k + '" rows="2" style="width:98%;"' + dis + '>' + esc(v || '') + '</textarea>'
+  const zt = (k, lib, v) => '<label style="font-size:13px;display:block;margin-top:8px;">§ ' + lib + '</label><div class="ta-wrap"><textarea id="ea-c-' + k + '" data-c="' + k + '" rows="2" style="width:98%;"' + dis + '>' + esc(v || '') + '</textarea>' + (dis ? '' : '<button type="button" class="mic-btn" onclick="toggleDictation(\'ea-c-' + k + '\', this)">🎤</button>') + '</div>'
   let h = '<div style="color:#eee;"><h2 style="margin-bottom:2px;color:#fff;">' + esc(p.prenom + ' ' + p.nom) + '</h2><p style="margin:0;opacity:.8;">' + esc(p.poste || '') + ' — contrat annuel ' + (p.manager ? 'Manager' : 'Collaborateur') + ' 2027'
     + (verrou ? ' · <span style="color:#16a34a;">validé par l\'AR, non modifiable</span>' : '') + '</p>'
     + '<label style="display:block;margin:12px 0;padding:10px;border:1px solid #888;border-radius:8px;"><input type="checkbox" id="ea-absent"' + (s.absent ? ' checked' : '') + dis + '> <b>Absent(e) pendant la période des entretiens</b> (congés, arrêt…) — l\'entretien sera à faire à son retour. Cocher cette case permet de justifier que tout le monde a été traité.</label>'
