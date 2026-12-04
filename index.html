@@ -404,7 +404,7 @@ select,input,textarea,button{font-family:inherit}
     <button class="btn-menu" onclick="startReunion()">Réunion mensuelle<span>Bilan du mois ou débrief, sujets imposés, signatures — vaut lancement de journée</span></button>
     <button class="btn-menu" onclick="openHistorique()">Historique<span>Accès animateurs réseau / réseau complet</span></button>
     <!-- 04/12/2026 : Entretien annuel (augmentations) — visible d'Olivier seul pour le moment (session AR « ALL ») -->
-    <button class="btn-menu" id="btn-entretien-annuel" style="display:none;" onclick="openEntretienAnnuel()">Entretien annuel<span>Augmentations de janvier — réservé à Olivier pour le moment</span></button>
+    <button class="btn-menu" id="btn-entretien-annuel" style="display:none;" onclick="openEntretienAnnuel()">Entretien annuel<span>Augmentations de janvier — animateurs réseau</span></button>
   </section>
 
 
@@ -422,6 +422,7 @@ select,input,textarea,button{font-family:inherit}
       </form>
     </div>
     <div id="ea-corps" style="display:none;">
+      <div id="ea-admin">
       <p id="ea-etat" style="font-size:13px;opacity:.8;"></p>
       <label for="ea-fichier"><b>1. Tableau des salaires</b> (Excel : MATRICULE, NOM, PRENOM, MAGASIN, OPTICIEN /AUDIO, DUREE TRAVAIL, SALAIRE ACTUEL AU TEMPS DE TRAVAIL, PRIME OBJ, SALAIRE A 39H)</label>
       <input type="file" id="ea-fichier" accept=".xlsx,.xls" onchange="eaImporter(this)">
@@ -431,6 +432,7 @@ select,input,textarea,button{font-family:inherit}
       <button type="button" class="btn-primary" onclick="eaCalculer()">Calculer les augmentations</button>
       <div id="ea-resultat" style="margin-top:14px;"></div>
       <hr style="margin:22px 0;opacity:.3;">
+      </div>
       <p style="margin:0 0 6px;"><b>4. Saisie d'un magasin (vue manager)</b> — équipe, résultats 2026 préremplis, objectif 2027, bilan</p>
       <select id="ea-mag" style="width:70%;"></select>
       <label style="font-size:13px;display:block;margin:6px 0;">Vue : <select id="ea-vue"><option value="ar">Animateur réseau / Olivier (équipe + manager)</option><option value="manager">Manager du magasin (équipe seule)</option></select></label>
@@ -985,7 +987,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.04-15'
+const APP_VERSION = '2026.12.04-16'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -2355,6 +2357,8 @@ function pdfSafe(str) {
     .replace(/[\u2018\u2019\u201A\u201B]/g, "'")
     .replace(/[\u201C\u201D\u201E\u201F]/g, '"')
     .replace(/\u2026/g, '...')
+    .replace(/[\u202F\u00A0]/g, ' ')
+    .replace(/\u2265/g, '>=')
     .replace(/[\u2013\u2014]/g, '-')
     .replace(/\u00A0/g, ' ')
     // (17/09) € retiré de la liste : jsPDF/Helvetica le rend correctement
@@ -3545,7 +3549,7 @@ async function historiqueLogin() {
     if (!res.ok || !data.sessionToken) throw new Error('login refusé')
     state.arSession = data.sessionToken
     state.arName = data.ar || null
-    if (data.ar === 'ALL') eaMemoriser(data.sessionToken, data.expiresInMs)
+    if (data.ar) eaMemoriser(data.sessionToken, data.expiresInMs, data.ar)
     renderArSelect()
     document.getElementById('historique-login').style.display = 'none'
     document.getElementById('historique-liste').style.display = 'block'
@@ -3563,29 +3567,30 @@ async function historiqueLogin() {
 // ============================================================================
 const EA = { session: null, donnees: null }
 // Session « Olivier » gardée par le navigateur (sinon elle disparaît à chaque rechargement de la page)
-function eaMemoriser(token, expiresInMs) {
-  try { localStorage.setItem('sm_ea_session', JSON.stringify({ token, exp: Date.now() + (expiresInMs > 0 ? expiresInMs : 12 * 3600e3) })) } catch (e) { }
+function eaMemoriser(token, expiresInMs, ar) {
+  try { localStorage.setItem('sm_ea_session', JSON.stringify({ token, ar: ar || state.arName || 'ALL', exp: Date.now() + (expiresInMs > 0 ? expiresInMs : 12 * 3600e3) })) } catch (e) { }
 }
 function eaOublier() { try { localStorage.removeItem('sm_ea_session') } catch (e) { } }
 function eaSessionOk() {
   const d = dashboardSession()
-  if (state.arSession && state.arName === 'ALL') return state.arSession
-  if (d && d.ar === 'ALL') { state.arSession = d.token; state.arName = d.ar; return d.token }
+  if (state.arSession && state.arName) return state.arSession
+  if (d && d.ar) { state.arSession = d.token; state.arName = d.ar; return d.token }
   try {
     const m = JSON.parse(localStorage.getItem('sm_ea_session') || 'null')
-    if (m && m.token && m.exp > Date.now()) { state.arSession = m.token; state.arName = 'ALL'; return m.token }
+    if (m && m.token && m.exp > Date.now()) { state.arSession = m.token; state.arName = m.ar || 'ALL'; return m.token }
   } catch (e) { }
   return null
 }
+const eaAdmin = () => state.arName === 'ALL'
 function majBoutonEntretienAnnuel() {
-  const b = document.getElementById('btn-entretien-annuel'); if (b) b.style.display = eaSessionOk() ? '' : 'none'
+  const b = document.getElementById('btn-entretien-annuel'); if (b) b.style.display = ''
 }
 function openEntretienAnnuel() {
   goTo('screen-entretien-annuel')
   const ok = !!eaSessionOk()
   document.getElementById('ea-login').style.display = ok ? 'none' : ''
   document.getElementById('ea-corps').style.display = ok ? '' : 'none'
-  if (ok) { eaEtat(); eaRemplirMagasins() }
+  if (ok) { const adm = eaAdmin(); document.getElementById('ea-admin').style.display = adm ? '' : 'none'; if (adm) eaEtat(); eaRemplirMagasins() }
 }
 async function eaLogin() {
   try {
@@ -3593,9 +3598,8 @@ async function eaLogin() {
       body: JSON.stringify({ zimbraUser: document.getElementById('ea-user').value, zimbraPass: document.getElementById('ea-pass').value }) })
     const data = await res.json()
     if (!res.ok || !data.sessionToken) throw new Error('refusé')
-    if (data.ar !== 'ALL') { showToast('Écran réservé à Olivier'); return }
     state.arSession = data.sessionToken; state.arName = data.ar
-    eaMemoriser(data.sessionToken, data.expiresInMs)
+    eaMemoriser(data.sessionToken, data.expiresInMs, data.ar)
     majBoutonEntretienAnnuel(); openEntretienAnnuel()
   } catch (e) { showToast('Connexion refusée') }
 }
@@ -3687,9 +3691,13 @@ function eaAfficher() {
   const f = document.getElementById('ea-filtre'); if (f && q) { f.focus(); f.setSelectionRange(f.value.length, f.value.length) }
 }
 // ---- Saisie manager (04/12/2026) : équipe d'un magasin, sans aucun salaire ----
-function eaRemplirMagasins() {
-  const s = document.getElementById('ea-mag'); if (!s || s.options.length) return
-  const l = (state.magasins || []).slice().sort((a, b) => (a.libelle || '').localeCompare(b.libelle || '', 'fr'))
+async function eaRemplirMagasins() {
+  const s = document.getElementById('ea-mag'); if (!s) return
+  let l = (state.magasins || []).slice()
+  if (!eaAdmin()) {
+    try { const r = await fetch(RELAY + '/mon-perimetre', { headers: { 'X-Store-Token': STORE_TOKEN, 'X-AR-Session': eaSessionOk() || '' } }); const j = await r.json(); if (j.ok && j.codes) { const v = new Set(j.codes.map(String)); l = l.filter(m => v.has(String(m.code))) } } catch (e) { }
+  }
+  l.sort((a, b) => (a.libelle || '').localeCompare(b.libelle || '', 'fr'))
   s.innerHTML = l.map(m => '<option value="' + escapeHtmlClient(String(m.code)) + '">' + escapeHtmlClient(m.libelle || m.code) + '</option>').join('')
 }
 async function eaOuvrirEquipe() {
@@ -3745,6 +3753,115 @@ async function eaAjouterManuel() {
 async function eaRetirer(i) {
   const p = EA.equipe.equipe[i]; if (!confirm('Retirer ' + p.prenom + ' ' + p.nom + ' de cette équipe ?')) return
   try { await eaApi('retirer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, matricule: p.matricule, parAr: EA.equipe.vue === 'ar' }) }); eaOuvrirEquipe() } catch (e) { showToast(e.message) }
+}
+
+// ---- Contrat annuel 2027 en PDF (collaborateur / manager), 2 pages maximum, charte Optical Center ----
+const EA_CIBLES_2027 = { optique: [['Seuil de performance', '42000'], ['% SOP', '40 %'], ['% MdC + Intemporelles', '66 %'], ['% Pack Confort * € Pack Confort', '4000'], ['Panier moyen 1ère paire', '135 €']], audio: [['Panier moyen vente', '2300 €'], ['% SAP', '70 %'], ['% Ventes additionnelles', '12 %'], ['Évolution du CA audio', '≥ 10 %'], ['% Dépistage / Nb de ventes optique', '30 %']] }
+function eaTableau(doc, x, y, larg, tete, lignes, halign) {
+  const fs = 7, lh = 3.1, pad = 1.2, S = pdfSafe
+  const ligne = (cells, bold, fill) => {
+    doc.setFont('Montserrat', bold ? 'bold' : 'normal'); doc.setFontSize(fs)
+    const wr = cells.map((c, i) => doc.splitTextToSize(S(String(c == null ? '' : c)), larg[i] - 2 * pad))
+    const h = Math.max(...wr.map(l => l.length)) * lh + 2 * pad
+    let cx = x
+    cells.forEach((c, i) => {
+      if (fill) { doc.setFillColor(...fill); doc.rect(cx, y, larg[i], h, 'F') }
+      doc.setDrawColor(200, 200, 200); doc.setLineWidth(0.2); doc.rect(cx, y, larg[i], h, 'S')
+      doc.setTextColor(...(fill ? [255, 255, 255] : [44, 44, 42])); doc.setFont('Montserrat', bold ? 'bold' : 'normal'); doc.setFontSize(fs)
+      wr[i].forEach((l, k) => { const al = (halign && halign[i] === 'c') ? 'center' : 'left'; doc.text(l, al === 'center' ? cx + larg[i] / 2 : cx + pad, y + pad + 2.3 + k * lh, { align: al }) })
+      cx += larg[i]
+    })
+    y += h
+  }
+  ligne(tete, true, RED); lignes.forEach(l => ligne(l, l[0] === 'Total', null))
+  return y
+}
+function eaConstruireContrat(p, d, sigs, maxLignes) {
+  const { jsPDF } = window.jspdf, doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true })
+  setupMontserratFont(doc)
+  const W = 210, H = 297, mar = 12, LW = W - 2 * mar, manager = !!p.manager, s = p.saisie || {}, ch = s.champs || {}
+  const mag = (state.magasins || []).find(m => String(m.code) === String(d.code)), magLib = (mag && mag.libelle) || ''
+  const S = x => pdfSafe(x)
+  let y = pdfHeader(doc, W, mar, manager ? 'Contrat annuel Manager 2027' : 'Contrat annuel Collaborateur 2027', magLib, '') - 2
+  const need = h => { if (y + h > H - 14) { doc.addPage(); y = 14 } }
+  const para = (txt, o) => { o = o || {}; doc.setFont('Montserrat', o.bold ? 'bold' : (o.italic ? 'italic' : 'normal')); doc.setFontSize(o.size || 7.4); doc.setTextColor(...(o.color || [44, 44, 42])); const l = doc.splitTextToSize(S(txt), LW - (o.indent || 0)); need(l.length * 3.2 + 1); l.forEach(x => { doc.text(x, mar + (o.indent || 0), y); y += 3.2 }); y += o.after == null ? 0.8 : o.after }
+  const titre = t => { need(9); y += 1.5; doc.setFont('Montserrat', 'bold'); doc.setFontSize(9); doc.setTextColor(...RED); doc.text(S(t), mar, y); y += 4.2 }
+  const qa = (q, a) => {
+    doc.setFont('Montserrat', 'bold'); doc.setFontSize(7); doc.setTextColor(...ROSE_TXT); const lq = doc.splitTextToSize(S('§ ' + q), LW)
+    doc.setFont('Montserrat', 'normal'); doc.setFontSize(7.4); let la = doc.splitTextToSize(S(a || '-'), LW - 3)
+    if (la.length > maxLignes) { la = la.slice(0, maxLignes); let last = la[maxLignes - 1]; while (last.length > 1 && doc.getTextWidth(last + '...') > LW - 3) last = last.slice(0, -1); la[maxLignes - 1] = last + '...' }
+    need(lq.length * 3 + la.length * 3.1 + 1.5)
+    doc.setFont('Montserrat', 'bold'); doc.setFontSize(7); doc.setTextColor(...ROSE_TXT); lq.forEach(x => { doc.text(x, mar, y); y += 3 })
+    doc.setFont('Montserrat', 'normal'); doc.setFontSize(7.4); doc.setTextColor(44, 44, 42); la.forEach(x => { doc.text(x, mar + 3, y); y += 3.1 }); y += 1
+  }
+  // identité
+  doc.setFillColor(...ROSE); doc.roundedRect(mar, y, LW, 7, 1.3, 1.3, 'F'); doc.setFont('Montserrat', 'bold'); doc.setFontSize(9); doc.setTextColor(...RED)
+  doc.text(S(p.prenom + ' ' + p.nom + ' - ' + (p.poste || '')), mar + 2.5, y + 4.7); y += 10
+  titre('1 / Objet'); para('Ce contrat a pour objet de définir votre augmentation pour l\'année 2027.')
+  titre('2 / Objectifs'); para('Les objectifs individuels ont été déterminés par Laurent LEVY, le directeur succursales, et l\'Animateur Réseau. Il est entendu que ni la société Optical Center ni le salarié ne pourront demander une réévaluation à la hausse ou à la baisse de l\'objectif, et ce pour quelque raison que ce soit.')
+  titre('3 / Bilan de l\'année 2026'); EA_BILAN.forEach(([k, l]) => qa(l, ch[k]))
+  titre('4 / Réussir l\'année 2027'); EA_REUSSIR.forEach(([k, l]) => qa(l, ch[k]))
+  need(40); titre('5 / Gratifications attribuées aux objectifs totalement atteints')
+  const obj27 = s.objectif2027 == null ? '' : Number(s.objectif2027).toLocaleString('fr-FR') + ' €'
+  const grat = (lib, lignes) => {
+    need(8 + lignes.length * 8); para(lib, { bold: true, size: 7.6, color: NOIR, after: 0.5 })
+    y = eaTableau(doc, mar, y, [LW - 110, 36, 40, 34], ['Critères', 'Gratification (euros brut)', 'Objectif', 'Montant de l\'augmentation'], lignes, ['l', 'c', 'c', 'c'])
+    y += 4.5
+  }
+  if (manager) {
+    grat('Cas 1 : l\'objectif de CA du magasin est réalisé', [['Chiffre d\'affaires annuel magasin totalement réalisé', '220 Euros', '100 %', '']])
+    grat('Cas 2 : l\'objectif de CA du magasin n\'est pas réalisé', [['Chiffre d\'affaires annuel personnel totalement réalisé', '40 Euros', obj27 || '100 %', ''], ['6 des 10 critères de stat optique et audio magasin totalement réalisés', '40 Euros', '6 sur 10', ''], ['Client mystère', '20 Euros', '≥ 70 / 100', ''], ['Total', '100 Euros', '', '']])
+    para('En cas de réussite TOTALE de mon objectif, la société OPTICAL CENTER s\'engage à me reverser une prime brute de 1/1000ème de ce chiffre d\'affaires annuel TTC encaissé.')
+  } else {
+    grat('Cas 1 : l\'objectif de CA personnel est réalisé', [['Chiffre d\'affaires annuel individuel totalement réalisé', '150 Euros', obj27 || '100 %', '']])
+    grat('Cas 2 : l\'objectif de CA personnel n\'est pas réalisé', [['Chiffre d\'affaires annuel du magasin totalement réalisé', '40 Euros', '100 %', ''], ['3 des 5 critères de stat individuelles totalement réalisés', '30 Euros', '3 sur 5', ''], ['Total', '70 Euros', '', '']])
+  }
+  para('Le montant de l\'augmentation sera indiqué en janvier 2027 suivant les objectifs fixés en 2027.')
+  para('La gratification sera répartie pour 70 % sur le salaire de base et 30 % sur la prime d\'objectif. ' + (manager ? 'Le salaire maximum (expert) d\'un manager ne peut dépasser 4000 € brut / mois. La prime sur l\'objectif ne peut dépasser 300 € brut / mois.' : 'Le salaire maximum (expert) d\'un collaborateur ne peut dépasser, en fonction du poste occupé : 3200 € brut / mois pour un opticien vendeur et un technicien audio, 3500 € brut / mois pour un optométriste et 5500 € brut / mois pour un audioprothésiste. La prime objectif ne pourra en aucun cas dépasser 300 € brut / mois.'))
+  para('Si le salaire expert est atteint, une prime de 500 € brut sera versée fin janvier 2027 si le CA ' + (manager ? 'magasin' : 'personnel') + ' est atteint. Cette prime évoluera chaque année et ne pourra excéder 1000 €.')
+  para('De même, l\'intégralité de cette augmentation ne sera effective qu\'à la condition que le siège n\'ait pas émis plus d\'un avertissement à titre individuel durant cette période.')
+  para('Pour les magasins ayant un objectif annuel inférieur à 1 100 000 €, les objectifs individuels seront proratisés à raison de : l\'objectif annuel du magasin / 1 100 000.')
+  para('Les résultats statistiques sont à prendre sur toute l\'année 2027.', { bold: true, color: NOIR })
+  const lo = EA_CIBLES_2027.optique, la = EA_CIBLES_2027.audio, lignes = []
+  for (let i = 0; i < Math.max(lo.length, la.length); i++) lignes.push([lo[i] ? lo[i][0] : '', lo[i] ? lo[i][1] : '', '', la[i] ? la[i][0] : '', la[i] ? la[i][1] : '', ''])
+  need(32)
+  y = eaTableau(doc, mar, y, [LW * 0.28, 20, 18, LW * 0.28, 20, LW - LW * 0.56 - 58], ['Critères optiques', 'Objectif', 'Réalisé', 'Critères audio', 'Objectif', 'Réalisé'], lignes, ['l', 'c', 'c', 'l', 'c', 'c'])
+  y += 4
+  para('Le seuil de performance correspond à l\'objectif de taux de concrétisation * l\'objectif de panier moyen.', { italic: true, size: 6.8 })
+  // signatures
+  need(46); y += 2
+  para('Fait à ' + magLib + ', en double exemplaire, le ' + new Date().toLocaleDateString('fr-FR') + '.', { size: 7.6, color: NOIR, after: 1.5 })
+  const cols = manager ? [['L\'AR', d.validation && d.validation.signatureAr], ['Le Manager', sigs.collab], ['Olivier BAROUKH', null]] : [['L\'AR', d.validation && d.validation.signatureAr], ['Le Collaborateur', sigs.collab], ['Le Manager', sigs.manager]]
+  const cw = LW / 3
+  cols.forEach(([lib, img], i) => {
+    const x = mar + i * cw
+    doc.setFont('Montserrat', 'bold'); doc.setFontSize(8); doc.setTextColor(...NOIR); doc.text(S(lib), x + 1, y)
+    doc.setFont('Montserrat', 'italic'); doc.setFontSize(6.5); doc.setTextColor(...GRIS); doc.text(S('« Lu et approuvé »'), x + 1, y + 3.4)
+    doc.setDrawColor(200, 200, 200); doc.roundedRect(x + 1, y + 5, cw - 4, 22, 1.5, 1.5, 'S')
+    if (img) { try { doc.addImage(img, 'PNG', x + 2, y + 6, cw - 6, 20) } catch (e) { } }
+  })
+  y += 29
+  const n = doc.getNumberOfPages(); for (let i = 1; i <= n; i++) { doc.setPage(i); pdfFooter(doc, W, H, mar, i, n) }
+  return doc
+}
+function eaContratPdf(p) {
+  const d = EA.equipe, saisie = p.saisie || {}, sigs = Object.assign({}, saisie.signatures || {}, EA.sig || {})
+  let doc = null
+  for (const n of [6, 5, 4, 3, 2, 1]) { doc = eaConstruireContrat(p, d, sigs, n); if (doc.getNumberOfPages() <= 2) break }
+  return doc
+}
+function eaVoirContrat() {
+  const p = EA.equipe.equipe[EA.i]
+  try { const doc = eaContratPdf(p); const url = URL.createObjectURL(doc.output('blob')); window.open(url, '_blank') || (location.href = url) } catch (e) { console.error(e); showToast('Contrat PDF impossible : ' + e.message) }
+}
+async function eaEnvoyerContrat() {
+  const p = EA.equipe.equipe[EA.i]
+  if (!confirm('Envoyer le contrat signé de ' + p.prenom + ' ' + p.nom + ' au magasin et à l\'animateur réseau ?')) return
+  try {
+    const doc = eaContratPdf(p), pdfBase64 = arrayBufferToBase64(doc.output('arraybuffer'))
+    const j = await eaApi('envoyer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, matricule: p.matricule, nom: p.prenom + ' ' + p.nom, filename: 'Contrat annuel 2027 - ' + p.prenom + ' ' + p.nom + '.pdf', pdfBase64 }) })
+    p.saisie = Object.assign(p.saisie || {}, { envoyeLe: new Date().toISOString(), envoyeA: j.envoyeA }); showToast('Contrat envoyé à ' + j.envoyeA.join(', ')); eaAfficherPersonne()
+  } catch (e) { showToast(e.message) }
 }
 async function eaEnveloppe() {
   const p = EA.equipe.equipe[EA.i], g = id => Number((document.getElementById(id) || {}).value || 0)
@@ -3835,7 +3952,11 @@ function eaAfficherPersonne() {
   h += sec('7 / Signatures') + '<p style="font-size:13px;">Fait à ' + esc((mag && mag.libelle) || '') + ', en double exemplaire, le ' + new Date().toLocaleDateString('fr-FR') + '. « Lu et approuvé ».</p>'
     + '<div style="display:flex;flex-wrap:wrap;gap:16px;">' + [['collab', p.manager ? 'Le Manager' : 'Le Collaborateur'], ...(p.manager ? [] : [['manager', 'Le Manager']])].map(([k, l]) => '<div><div style="font-size:13px;"><b>' + l + '</b></div><canvas id="ea-sig-' + k + '" width="300" height="120" style="background:#fff;border-radius:6px;touch-action:none;"></canvas><br><button type="button" onclick="eaEffacerSig(\'' + k + '\')"' + dis + '>Effacer</button></div>').join('')
     + '<div><div style="font-size:13px;"><b>L\'AR</b></div>' + (d.validation && d.validation.signatureAr ? '<img src="' + d.validation.signatureAr + '" style="background:#fff;border-radius:6px;width:300px;height:120px;">' : '<p style="font-size:12px;opacity:.8;max-width:260px;">La signature de l\'animateur réseau est posée une seule fois, à sa validation de l\'équipe.</p>') + '</div></div></div>'
+  const pret = s.statut === 'signe' && valide
   h += '</div><button type="button" class="btn-primary" style="margin-top:18px;"' + dis + ' onclick="eaEnregistrer()">Enregistrer</button>'
+    + ' <button type="button" style="margin-top:18px;" onclick="eaVoirContrat()">📄 Voir le contrat PDF</button>'
+    + (pret ? ' <button type="button" class="btn-primary" style="margin-top:18px;" onclick="eaEnvoyerContrat()">✉ ' + (s.envoyeLe ? 'Renvoyer' : 'Envoyer') + ' le contrat signé (magasin + AR)</button>' : '')
+    + (s.envoyeLe ? '<p style="font-size:12px;color:#16a34a;">✔ Contrat envoyé le ' + new Date(s.envoyeLe).toLocaleString('fr-FR') + ' à ' + esc((s.envoyeA || []).join(', ')) + '</p>' : (pret ? '' : '<p style="font-size:12px;opacity:.8;">L\'envoi par mail est possible quand l\'équipe est validée par l\'AR et que le collaborateur et le manager ont signé.</p>'))
   document.getElementById('ea-personne').innerHTML = h
   document.getElementById('ea-absent').onchange = function () { document.getElementById('ea-contrat').style.opacity = this.checked ? .35 : 1 }
   document.getElementById('ea-contrat').style.opacity = s.absent ? .35 : 1
