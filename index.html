@@ -972,8 +972,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.04-3'
-const SW_VERSION = '2026.12.04-3'
+const APP_VERSION = '2026.12.04-4'
+const SW_VERSION = '2026.12.04-4'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -3642,7 +3642,7 @@ function eaAfficher() {
     + '<label style="font-size:13px;"><input type="checkbox" id="ea-alertes" onchange="eaAfficher()"' + (seulAl ? ' checked' : '') + '> avec alertes</label> '
     + '<button type="button" class="btn-primary" onclick="eaExporter()">Exporter Excel</button>'
     + '<div style="overflow-x:auto;margin-top:10px;"><table style="border-collapse:collapse;font-size:12px;width:100%;"><thead><tr style="text-align:left;background:#eee;color:#111;">'
-    + ['Magasin', 'Nom', 'Poste', 'Cas', 'Critères', 'Augmentation', 'Nv salaire 39 h', 'Nv prime obj.', 'Prime expert', 'Prime manager', 'À traiter', 'Alertes'].map(t => '<th style="padding:6px 8px;color:#111;background:#eee;font-weight:700;vertical-align:bottom;">' + t + '</th>').join('') + '</tr></thead><tbody>'
+    + ['Magasin', 'Nom', 'Poste', 'Cas', 'Critères', 'Augmentation', 'Nv salaire 39 h', 'Nv prime obj.', 'Prime expert', 'Prime manager', 'Prime except.', 'Alertes'].map(t => '<th style="padding:6px 8px;color:#111;background:#eee;font-weight:700;vertical-align:bottom;">' + t + '</th>').join('') + '</tr></thead><tbody>'
   vus.slice(0, 400).forEach(l => {
     const c = l.calcul, r = l.resultats
     h += '<tr style="border-top:1px solid #ddd;"><td style="padding:3px 6px;">' + esc(l.magasin) + '</td><td style="padding:3px 6px;">' + esc(l.nom + ' ' + l.prenom) + '</td><td style="padding:3px 6px;">' + esc(l.poste) + '</td>'
@@ -3664,7 +3664,7 @@ async function eaExporter() {
         'SALAIRE ACTUEL AU TEMPS DE TRAVAIL': s.salaireTps == null ? null : s.salaireTps, 'PRIME OBJ': s.primeObj == null ? null : s.primeObj, 'SALAIRE A 39H': s.salaire39 == null ? null : s.salaire39,
         'CONTRAT': c.eligible ? 'Oui' : 'Non', 'CAS': c.cas, 'CRITERES STAT ATTEINTS': c.eligible ? l.resultats.statsOk + '/' + l.resultats.statsTotal : null, 'MONTANT AUGMENTATION': c.montant,
         'AUGMENTATION SALAIRE POUR 39H': c.augFixe39, 'AUGMENTATION AU TEMPS DE TRAVAIL': c.augFixeTpsTravail, 'AUGMENTATION PRIME OBJECTIF': c.augPrime,
-        'PRIME EXCEPTIONNELLE (A TRAITER)': c.primeSupplementaire, 'PRIME SALAIRE EXPERT': c.primeExpert, 'PRIME ANNUELLE MANAGER': c.primeManagerCA,
+        'PRIME EXCEPTIONNELLE': c.primeSupplementaire, 'DONT SUR DEPASSEMENT SALAIRE': c.primeExcFixe, 'DONT SUR DEPASSEMENT PRIME OBJ': c.primeExcPrime, 'PRIME SALAIRE EXPERT': c.primeExpert, 'PRIME ANNUELLE MANAGER': c.primeManagerCA,
         'NOUVEAU SALAIRE POUR 39H': c.nouveauSalaire39, 'NOUVEAU SALAIRE AU TEMPS DE TRAVAIL': c.nouveauSalaireTpsTravail, 'NOUVELLE PRIME OBJ': c.nouvellePrimeObj,
         'OBSERVATION': c.motifNonEligible || c.alertes.join(' | ') }
     })
