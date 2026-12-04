@@ -994,7 +994,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.04-17'
+const APP_VERSION = '2026.12.04-18'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3629,7 +3629,7 @@ async function eaDecider(code, accord) {
   try { await eaApi('derogation-decision', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, accord }) }); showToast(accord ? 'Dérogation accordée' : 'Dérogation refusée'); eaDerogs(); if (EA.equipe && String(EA.equipe.code) === String(code)) eaOuvrirEquipe() } catch (e) { showToast(e.message) }
 }
 async function eaInitSigOlivier() {
-  EA.sigO = { olivier: null }
+  if (!EA.sigO) EA.sigO = { olivier: null }
   const cv = document.getElementById('ea-sig-olivier'); if (cv && !cv._pret) { cv._pret = true; eaPadSig(cv, 'olivier', EA.sigO) }
   try { const j = await eaApi('signature-olivier'); document.getElementById('ea-sig-olivier-etat').innerHTML = j.signature ? '✔ Signature enregistrée : <img src="' + j.signature + '" style="background:#fff;border-radius:4px;height:40px;vertical-align:middle;"> (redessine puis enregistre pour la remplacer)' : 'Aucune signature enregistrée : le cadre « Olivier BAROUKH » des contrats manager reste vide.' } catch (e) { }
 }
