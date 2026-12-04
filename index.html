@@ -979,7 +979,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.04-8'
+const APP_VERSION = '2026.12.04-9'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3707,7 +3707,8 @@ function eaAfficherEquipe() {
         + '<p style="font-size:13px;margin:6px 0;"><b>Augmentation : ' + ((a.fixe || a.primeObj) ? eaE(a.fixe + a.primeObj) + ' brut/mois (' + eaE(a.fixe) + ' sur le fixe / ' + eaE(a.primeObj) + ' sur la prime obj.)' : 'aucune sur le fixe ni sur la prime obj.') + '</b>'
         + (a.primeSupplementaire ? ' · <b>prime exceptionnelle ' + eaE(a.primeSupplementaire) + '</b>' : '') + (a.primeExpert ? ' · <b>prime salaire expert ' + eaE(a.primeExpert) + '</b>' : '') + (a.primeManagerCA ? ' · prime annuelle manager ' + eaE(a.primeManagerCA) : '') + '</p>'
       const mo = a.motifs || [], expl = []
-      if (mo.includes('expert')) expl.push('salaire expert déjà atteint : pas d\'augmentation du fixe')
+      if (a.expertCas2) expl.push('salaire expert déjà atteint : seul l\'objectif de CA individuel (cas 1) ouvre un droit à une prime ; les critères stat (cas 2) ne donnent pas d\'augmentation')
+      else if (mo.includes('expert')) expl.push('salaire expert déjà atteint : pas d\'augmentation du fixe')
       if (mo.includes('salaire')) expl.push('le plafond de salaire est atteint : la part qui dépasse est versée en prime exceptionnelle')
       if (mo.includes('prime')) expl.push('le plafond de la prime d\'objectif (300 €) est atteint : la part qui dépasse est versée en prime exceptionnelle')
       if (expl.length) h += '<p style="font-size:12px;opacity:.8;margin:2px 0 6px;">ℹ ' + expl.join(' ; ') + '.</p>'
