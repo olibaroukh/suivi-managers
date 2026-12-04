@@ -972,8 +972,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.04-2'
-const SW_VERSION = '2026.12.04-2'
+const APP_VERSION = '2026.12.04-3'
+const SW_VERSION = '2026.12.04-3'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -3532,6 +3532,7 @@ async function historiqueLogin() {
     if (!res.ok || !data.sessionToken) throw new Error('login refusé')
     state.arSession = data.sessionToken
     state.arName = data.ar || null
+    if (data.ar === 'ALL') eaMemoriser(data.sessionToken, data.expiresInMs)
     renderArSelect()
     document.getElementById('historique-login').style.display = 'none'
     document.getElementById('historique-liste').style.display = 'block'
@@ -3548,10 +3549,19 @@ async function historiqueLogin() {
 // le serveur refuse tout autre compte (401). Aucun salaire n'est conservé dans cette page après fermeture.
 // ============================================================================
 const EA = { session: null, donnees: null }
+// Session « Olivier » gardée par le navigateur (sinon elle disparaît à chaque rechargement de la page)
+function eaMemoriser(token, expiresInMs) {
+  try { localStorage.setItem('sm_ea_session', JSON.stringify({ token, exp: Date.now() + (expiresInMs > 0 ? expiresInMs : 12 * 3600e3) })) } catch (e) { }
+}
+function eaOublier() { try { localStorage.removeItem('sm_ea_session') } catch (e) { } }
 function eaSessionOk() {
   const d = dashboardSession()
   if (state.arSession && state.arName === 'ALL') return state.arSession
   if (d && d.ar === 'ALL') { state.arSession = d.token; state.arName = d.ar; return d.token }
+  try {
+    const m = JSON.parse(localStorage.getItem('sm_ea_session') || 'null')
+    if (m && m.token && m.exp > Date.now()) { state.arSession = m.token; state.arName = 'ALL'; return m.token }
+  } catch (e) { }
   return null
 }
 function majBoutonEntretienAnnuel() {
@@ -3572,6 +3582,7 @@ async function eaLogin() {
     if (!res.ok || !data.sessionToken) throw new Error('refusé')
     if (data.ar !== 'ALL') { showToast('Écran réservé à Olivier'); return }
     state.arSession = data.sessionToken; state.arName = data.ar
+    eaMemoriser(data.sessionToken, data.expiresInMs)
     majBoutonEntretienAnnuel(); openEntretienAnnuel()
   } catch (e) { showToast('Connexion refusée') }
 }
@@ -3579,7 +3590,7 @@ async function eaApi(chemin, opts) {
   const h = Object.assign({ 'X-Store-Token': STORE_TOKEN, 'X-AR-Session': eaSessionOk() || '' }, (opts && opts.headers) || {})
   const res = await fetch(RELAY + '/entretien-annuel/' + chemin, Object.assign({}, opts || {}, { headers: h }))
   const j = await res.json().catch(() => ({}))
-  if (res.status === 401) { state.arSession = null; state.arName = null; majBoutonEntretienAnnuel(); openEntretienAnnuel(); throw new Error('Session expirée, reconnecte-toi') }
+  if (res.status === 401) { state.arSession = null; state.arName = null; eaOublier(); majBoutonEntretienAnnuel(); openEntretienAnnuel(); throw new Error('Session expirée, reconnecte-toi') }
   if (!res.ok || !j.ok) throw new Error(j.error || 'Erreur ' + res.status)
   return j
 }
@@ -3661,6 +3672,8 @@ async function eaExporter() {
     X.writeFile(wb, 'Augmentations ' + (d.annee || '') + ' (résultats à fin ' + d.mois + ').xlsx')
   } catch (e) { showToast(e.message) }
 }
+
+setTimeout(function () { try { majBoutonEntretienAnnuel() } catch (e) { } }, 800)
 
 const MOIS_FR = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
 
