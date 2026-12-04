@@ -3667,7 +3667,7 @@ function eaAfficher() {
   vus.slice(0, 400).forEach(l => {
     const c = l.calcul, r = l.resultats
     h += '<tr style="border-top:1px solid #ddd;"><td style="padding:3px 6px;">' + esc(l.magasin) + '</td><td style="padding:3px 6px;">' + esc(l.nom + ' ' + l.prenom) + '</td><td style="padding:3px 6px;">' + esc(l.poste) + '</td>'
-      + (c.eligible ? '<td style="padding:3px 6px;">' + c.cas + '</td><td style="padding:3px 6px;">' + r.statsOk + '/' + r.statsTotal + '</td><td style="white-space:nowrap;"><b>' + eaE(Math.round(c.montant * 70) / 100) + ' / ' + eaE(Math.round(c.montant * 30) / 100) + '</b></td><td>' + eaE(c.nouveauSalaire39) + '</td><td>' + eaE(c.nouvellePrimeObj) + '</td><td>' + (c.primeExpert ? eaE(c.primeExpert) : '') + '</td><td>' + (c.primeManagerCA ? eaE(c.primeManagerCA) : '') + '</td><td>' + (c.primeSupplementaire ? eaE(c.primeSupplementaire) : '') + '</td>'
+      + (c.eligible ? '<td style="padding:3px 6px;">' + c.cas + '</td><td style="padding:3px 6px;">' + r.statsOk + '/' + r.statsTotal + '</td><td style="white-space:nowrap;">' + (c.salaireDejaPlafond ? '<span style="opacity:.6;">–</span>' : '<b>' + eaE(Math.round(c.montant * 70) / 100) + ' / ' + eaE(Math.round(c.montant * 30) / 100) + '</b>') + '</td><td>' + eaE(c.nouveauSalaire39) + '</td><td>' + eaE(c.nouvellePrimeObj) + '</td><td>' + (c.primeExpert ? eaE(c.primeExpert) : '') + '</td><td>' + (c.primeManagerCA ? eaE(c.primeManagerCA) : '') + '</td><td>' + (c.primeSupplementaire ? eaE(c.primeSupplementaire) : '') + '</td>'
         : '<td colspan="8" style="opacity:.7;">' + esc(c.motifNonEligible || '') + '</td>')
       + '<td style="padding:3px 6px;color:#b45309;">' + esc(c.alertes.join(' · ')) + '</td></tr>'
   })
