@@ -428,6 +428,8 @@ select,input,textarea,button{font-family:inherit}
       <input type="file" id="ea-fichier" accept=".xlsx,.xls" onchange="eaImporter(this)">
       <label for="ea-fichier-obj" style="display:block;margin-top:14px;"><b>2. Nombre d'objectifs atteints par magasin</b> (Excel : une colonne code magasin, une colonne nombre d'objectifs — facultatif, sinon décompte automatique)</label>
       <input type="file" id="ea-fichier-obj" accept=".xlsx,.xls" onchange="eaImporterObjectifs(this)">
+      <label for="ea-fichier-m27" style="display:block;margin-top:14px;"><b>2 bis. Objectifs annuels 2027 des magasins</b> (Excel : une colonne code magasin, une colonne objectif annuel de CA en € — nécessaire pour le prorata et les contrats, car Suivi Stats n'a pas encore de 2027)</label>
+      <input type="file" id="ea-fichier-m27" accept=".xlsx,.xls" onchange="eaImporterObjMagasins(this)">
       <p style="margin:14px 0 6px;"><b>3. Résultats 2026</b> : lus dans Suivi Stats (cumul à fin du dernier mois enregistré).</p>
       <button type="button" class="btn-primary" onclick="eaCalculer()">Calculer les augmentations</button>
       <div id="ea-resultat" style="margin-top:14px;"></div>
@@ -438,6 +440,8 @@ select,input,textarea,button{font-family:inherit}
       <div id="ea-sig-olivier-etat" style="font-size:13px;margin-bottom:6px;"></div>
       <canvas id="ea-sig-olivier" width="300" height="120" style="background:#fff;border-radius:6px;touch-action:none;"></canvas><br>
       <button type="button" onclick="eaEffacerSig('olivier', EA.sigO)">Effacer</button> <button type="button" class="btn-primary" onclick="eaEnregistrerSigOlivier()">Enregistrer ma signature</button>
+      <p style="margin:0 0 6px;"><b>7. Fin des tests</b></p>
+      <button type="button" onclick="eaReinitialiser()">Effacer toutes les saisies de test</button> <span style="font-size:12px;opacity:.8;">(entretiens, validations, personnes ajoutées, dérogations ; garde salaires, objectifs importés et ta signature)</span>
       <hr style="margin:22px 0;opacity:.3;">
       </div>
       <p style="margin:0 0 6px;"><b>4. Saisie d'un magasin (vue manager)</b> — équipe, résultats 2026 préremplis, objectif 2027, bilan</p>
@@ -994,7 +998,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.04-18'
+const APP_VERSION = '2026.12.04-19'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3648,7 +3652,7 @@ async function eaEtat() {
     const d = j.maj ? new Date(j.maj).toLocaleString('fr-FR') : null
     const d2 = j.majObjectifs ? new Date(j.majObjectifs).toLocaleString('fr-FR') : null
     document.getElementById('ea-etat').textContent = (j.salaires ? j.salaires + ' salariés dans le tableau des salaires (importé le ' + d + ').' : 'Aucun tableau de salaires importé.')
-      + ' ' + (j.objectifs ? j.objectifs + ' magasins dans le tableau des objectifs atteints (importé le ' + d2 + ').' : 'Pas de tableau d\'objectifs atteints : décompte automatique.')
+      + ' ' + (j.objMagasins ? j.objMagasins + ' objectifs annuels 2027 de magasins (importés le ' + new Date(j.majObjMagasins).toLocaleString('fr-FR') + ').' : 'Aucun objectif annuel 2027 de magasin importé.') + ' ' + (j.objectifs ? j.objectifs + ' magasins dans le tableau des objectifs atteints (importé le ' + d2 + ').' : 'Pas de tableau d\'objectifs atteints : décompte automatique.')
   } catch (e) { showToast(e.message) }
 }
 function eaXlsx() {
@@ -3689,6 +3693,27 @@ async function eaImporterObjectifs(input) {
     const j = await eaApi('objectifs-import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lignes }) })
     showToast(j.nb + ' magasins importés (colonnes « ' + colCode + ' » et « ' + colNb + ' »)'); eaEtat()
   } catch (e) { showToast(e.message) } finally { input.value = '' }
+}
+async function eaImporterObjMagasins(input) {
+  const f = input.files && input.files[0]; if (!f) return
+  try {
+    const X = await eaXlsx()
+    const wb = X.read(await f.arrayBuffer(), { type: 'array' })
+    const rows = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: null, raw: true })
+    if (!rows.length) throw new Error('Fichier vide')
+    const cols = Object.keys(rows[0])
+    const colCode = cols.find(c => /code/.test(eaNorm(c))) || cols.find(c => /magasin|site|centre/.test(eaNorm(c)))
+    const colObj = cols.find(c => /objectif|ca|chiffre/.test(eaNorm(c)) && c !== colCode) || cols.find(c => c !== colCode)
+    if (!colCode || !colObj) throw new Error('Colonnes non reconnues (' + cols.slice(0, 6).join(', ') + ')')
+    const lignes = rows.map(r => ({ code: r[colCode], objectif: r[colObj] })).filter(l => l.code != null && l.objectif != null)
+    const j = await eaApi('objectifs-magasins-import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lignes }) })
+    showToast(j.nb + ' objectifs de magasins importés (colonnes « ' + colCode + ' » et « ' + colObj + ' »)'); eaEtat()
+  } catch (e) { showToast(e.message) } finally { input.value = '' }
+}
+async function eaReinitialiser() {
+  if (!confirm('Effacer TOUTES les saisies de test (entretiens, signatures, validations, personnes ajoutées, dérogations) ? Les salaires, objectifs importés et ta signature sont conservés. Action définitive.')) return
+  if (prompt('Pour confirmer, tape EFFACER') !== 'EFFACER') { showToast('Annulé'); return }
+  try { await eaApi('reinitialiser', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirmation: 'EFFACER' }) }); showToast('Saisies de test effacées'); eaDerogs(); const z = document.getElementById('ea-equipe'); if (z) z.innerHTML = '' } catch (e) { showToast(e.message) }
 }
 const eaE = n => n == null ? '–' : (Math.round(n * 100) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' €'
 async function eaCalculer() {
@@ -3849,6 +3874,7 @@ function eaConstruireContrat(p, d, sigs, maxLignes) {
   titre('3 / Bilan de l\'année 2026'); EA_BILAN.forEach(([k, l]) => qa(l, ch[k]))
   titre('4 / Réussir l\'année 2027'); EA_REUSSIR.forEach(([k, l]) => qa(l, ch[k]))
   doc.addPage(); y = 14; titre('5 / Gratifications attribuées aux objectifs totalement atteints')
+  const objMag27 = d.magasin2027 && d.magasin2027.objectif != null ? Number(d.magasin2027.objectif).toLocaleString('fr-FR') + ' €' : ''
   const obj27 = s.objectif2027 == null ? '' : Number(s.objectif2027).toLocaleString('fr-FR') + ' €'
   const grat = (lib, lignes) => {
     need(8 + lignes.length * 8); para(lib, { bold: true, size: 7.6, color: NOIR, after: 0.5 })
@@ -3856,12 +3882,12 @@ function eaConstruireContrat(p, d, sigs, maxLignes) {
     y += 4.5
   }
   if (manager) {
-    grat('Cas 1 : l\'objectif de CA du magasin est réalisé', [['Chiffre d\'affaires annuel magasin totalement réalisé', '220 Euros', '100 %', '']])
+    grat('Cas 1 : l\'objectif de CA du magasin est réalisé', [['Chiffre d\'affaires annuel magasin totalement réalisé', '220 Euros', objMag27 || '100 %', '']])
     grat('Cas 2 : l\'objectif de CA du magasin n\'est pas réalisé', [['Chiffre d\'affaires annuel personnel totalement réalisé', '40 Euros', obj27 || '100 %', ''], ['6 des 10 critères de stat optique et audio magasin totalement réalisés', '40 Euros', '6 sur 10', ''], ['Client mystère', '20 Euros', '≥ 70 / 100', ''], ['Total', '100 Euros', '', '']])
     para('En cas de réussite TOTALE de mon objectif, la société OPTICAL CENTER s\'engage à me reverser une prime brute de 1/1000ème de ce chiffre d\'affaires annuel TTC encaissé.')
   } else {
     grat('Cas 1 : l\'objectif de CA personnel est réalisé', [['Chiffre d\'affaires annuel individuel totalement réalisé', '150 Euros', obj27 || '100 %', '']])
-    grat('Cas 2 : l\'objectif de CA personnel n\'est pas réalisé', [['Chiffre d\'affaires annuel du magasin totalement réalisé', '40 Euros', '100 %', ''], ['3 des 5 critères de stat individuelles totalement réalisés', '30 Euros', '3 sur 5', ''], ['Total', '70 Euros', '', '']])
+    grat('Cas 2 : l\'objectif de CA personnel n\'est pas réalisé', [['Chiffre d\'affaires annuel du magasin totalement réalisé', '40 Euros', objMag27 || '100 %', ''], ['3 des 5 critères de stat individuelles totalement réalisés', '30 Euros', '3 sur 5', ''], ['Total', '70 Euros', '', '']])
   }
   para('Le montant de l\'augmentation sera indiqué en janvier 2027 suivant les objectifs fixés en 2027.')
   para('La gratification sera répartie pour 70 % sur le salaire de base et 30 % sur la prime d\'objectif. ' + (manager ? 'Le salaire maximum (expert) d\'un manager ne peut dépasser 4000 € brut / mois. La prime sur l\'objectif ne peut dépasser 300 € brut / mois.' : 'Le salaire maximum (expert) d\'un collaborateur ne peut dépasser, en fonction du poste occupé : 3200 € brut / mois pour un opticien vendeur et un technicien audio, 3500 € brut / mois pour un optométriste et 5500 € brut / mois pour un audioprothésiste. La prime objectif ne pourra en aucun cas dépasser 300 € brut / mois.'))
@@ -3993,7 +4019,7 @@ function eaAfficherPersonne() {
       + (mg.motif ? '<br><span style="color:#f59e0b;">⚠ ' + esc(mg.motif) + '</span>' : '') + '<br><span style="font-size:12px;opacity:.8;">Au choix de l\'AR, dans la limite des plafonds (salaire expert, prime d\'objectif 300 €). Laisse vide pour retirer.</span>'
     h += '</div>'
   }
-  h += sec('6 / Objectif de CA individuel pour 2027') + '<p style="font-size:13px;">À fixer à la fin de l\'entretien, une fois le bilan et l\'augmentation discutés. Objectif brut en € (proratisé si le magasin a un objectif annuel inférieur à 1 100 000 €).</p>'
+  h += sec('6 / Objectif de CA individuel pour 2027') + '<p style="font-size:13px;">À fixer à la fin de l\'entretien, une fois le bilan et l\'augmentation discutés. Objectif brut en € (proratisé si le magasin a un objectif annuel inférieur à 1 100 000 €).</p>' + (d.magasin2027 && d.magasin2027.objectif != null ? '<p style="font-size:13px;">Objectif annuel 2027 du magasin : <b>' + Number(d.magasin2027.objectif).toLocaleString('fr-FR') + ' €</b>' + (d.magasin2027.facteur < 1 ? ' → les objectifs individuels seront proratisés à ' + Math.round(d.magasin2027.facteur * 1000) / 10 + ' % (objectif magasin / 1 100 000 €).' : ' (supérieur ou égal à 1 100 000 € : pas de prorata).') + '<span id="ea-obj-prorata"></span></p>' : '<p style="font-size:13px;color:#f59e0b;">Objectif annuel 2027 du magasin pas encore importé.</p>')
     + '<input type="number" data-k="obj27" value="' + (s.objectif2027 == null ? '' : s.objectif2027) + '" style="width:160px;"' + disObj + '> €'
 
   h += sec('7 / Signatures') + '<p style="font-size:13px;">Fait à ' + esc((mag && mag.libelle) || '') + ', en double exemplaire, le ' + new Date().toLocaleDateString('fr-FR') + '. « Lu et approuvé ».</p>'
