@@ -998,7 +998,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.04-19'
+const APP_VERSION = '2026.12.05-1'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3994,12 +3994,14 @@ function eaAfficherPersonne() {
     h += '<p style="font-size:13px;opacity:.85;">Résultats cumulés à fin ' + esc(d.mois) + (d.projection ? ' ; les chiffres d\'affaires sont projetés à fin décembre (cumul × 12 / mois écoulés)' : '') + '. Si un chiffre est faux, corrige-le ci-dessous en expliquant pourquoi.</p>'
     const tab = (lib, lignes, total, retenu) => '<p style="margin:12px 0 4px;"><b>' + esc(lib) + '</b>' + (retenu ? ' <span style="background:#16a34a;color:#fff;border-radius:4px;padding:1px 6px;font-size:12px;">cas retenu</span>' : '') + '</p><table style="width:100%;border-collapse:collapse;font-size:13px;"><tr style="opacity:.7;"><td>Critère</td><td>Gratification (€ brut / mois)</td><td>Résultat</td></tr>' + lignes.map(eaLigneGrat).join('') + (total ? '<tr style="border-top:1px solid #444;"><td style="padding:6px;"><b>Total possible</b></td><td style="padding:6px;"><b>' + eaE(total) + '</b></td><td></td></tr>' : '') + '</table>'
     h += tab(g.labelCas1, g.cas1, null, g.casRetenu === 1) + tab(g.labelCas2, g.cas2, g.totalCas2, g.casRetenu === 2)
+    const orig = k => (r.origine && r.origine[k] != null) ? r.origine[k] : r[k]
     const champ = (k, lib, val) => '<label style="font-size:12px;">' + lib + ' (modifiable)</label><input type="number" data-k="' + k + '" data-orig="' + (val == null ? '' : Math.round(val)) + '" value="' + (cor[k] != null ? cor[k] : (val == null ? '' : Math.round(val))) + '" oninput="eaMotifAffiche(this)" style="width:140px;"' + disObj + '> '
       + '<input type="text" data-m="' + k + '" placeholder="Explication obligatoire" value="' + esc(mot[k] || '') + '" style="width:50%;display:' + (cor[k] != null ? '' : 'none') + ';"' + disObj + '><br>'
-    h += '<div style="margin-top:10px;">' + champ('caPerso', 'CA personnel 2026', r.caPerso) + (p.manager ? champ('caMagasin', 'CA magasin 2026', r.caMagasin) : '') + '</div>'
+    h += '<div style="margin-top:10px;">' + champ('caPerso', 'CA personnel 2026', orig('caPerso')) + (p.manager ? champ('caMagasin', 'CA magasin 2026', orig('caMagasin')) : '') + '</div>'
     h += '<div style="margin-top:14px;padding:12px;border:2px solid #d03a2a;border-radius:8px;"><b>Augmentation 2027 : ' + ((a.fixe || a.primeObj) ? eaE(a.fixe + a.primeObj) + ' brut / mois, dont ' + eaE(a.fixe) + ' sur le salaire fixe (70 %) et ' + eaE(a.primeObj) + ' sur la prime d\'objectif (30 %)' : 'aucune augmentation du fixe ni de la prime d\'objectif') + '</b>'
       + (a.primeSupplementaire ? '<br>+ prime exceptionnelle : <b>' + eaE(a.primeSupplementaire) + '</b> (versée une fois)' : '') + (a.primeExpert ? '<br>+ prime salaire expert : <b>' + eaE(a.primeExpert) + '</b> (versée fin janvier 2027)' : '') + (a.primeManagerCA ? '<br>+ prime annuelle manager (1/1000 du CA encaissé, magasin à 100 % ou plus) : <b>' + eaE(a.primeManagerCA) + '</b>' : '')
     const mo = a.motifs || [], expl = []
+    if ((r.corrige || []).length) expl.push('Cette augmentation est calculée avec ta correction manuelle (' + r.corrige.map(k => k === 'caPerso' ? 'CA personnel' : 'CA magasin').join(', ') + ').')
     if (a.expertCas2) expl.push('Le salaire expert est déjà atteint : seul l\'objectif de CA (cas 1) ouvre un droit à une prime. Les critères stat (cas 2) ne donnent pas d\'augmentation.')
     else if (mo.includes('expert')) expl.push('Le salaire expert est déjà atteint : pas d\'augmentation du fixe.')
     if (mo.includes('salaire')) expl.push('Le plafond de salaire du poste est atteint : la part qui le dépasse est versée en prime exceptionnelle.')
@@ -4061,8 +4063,9 @@ async function eaEnregistrer() {
   try {
     const j = await eaApi('saisie', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, matricule: p.matricule, parAr: EA.equipe.vue === 'ar', absent: document.getElementById('ea-absent').checked, objectif2027: v('obj27') === '' ? null : Number(v('obj27')), montantManuel: v('montantManuel') === '' ? null : Number(v('montantManuel')), champs, corrections, motifs, signatures: EA.sig }) })
     p.saisie = { absent: document.getElementById('ea-absent').checked, objectif2027: v('obj27') === '' ? null : Number(v('obj27')), champs, corrections, motifs, signatures: Object.assign({}, EA.sig), statut: j.statut }
-    showToast('Enregistré' + (j.statut === 'signe' ? ' — entretien signé' : j.statut === 'absent' ? ' — marqué absent(e)' : ''))
-    eaAfficherEquipe()
+    showToast('Enregistré' + (j.statut === 'signe' ? ' — entretien signé' : j.statut === 'absent' ? ' — marqué absent(e)' : '') + (Object.keys(corrections).length ? ' — augmentation recalculée' : ''))
+    // On recharge l'équipe : l'augmentation est recalculée par le serveur avec les corrections saisies
+    const i = EA.i; await eaOuvrirEquipe(); if (EA.equipe && EA.equipe.equipe[i]) { EA.i = i; eaAfficherPersonne() }
   } catch (e) { showToast(e.message) }
 }
 
