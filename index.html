@@ -998,7 +998,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.05-1'
+const APP_VERSION = '2026.12.05-2'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3682,14 +3682,24 @@ async function eaImporterObjectifs(input) {
   try {
     const X = await eaXlsx()
     const wb = X.read(await f.arrayBuffer(), { type: 'array' })
-    const rows = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: null, raw: true })
+    // Onglet : celui qui a une colonne « Code » et une colonne « Total » (ex. « Feuil13 »), sinon le premier
+    const lire = n => X.utils.sheet_to_json(wb.Sheets[n], { defval: null, raw: true })
+    let rows = null
+    for (const n of wb.SheetNames) { const r = lire(n); if (r.length && Object.keys(r[0]).some(c => /code/.test(eaNorm(c))) && Object.keys(r[0]).some(c => eaNorm(c) === 'total')) { rows = r; break } }
+    if (!rows) rows = lire(wb.SheetNames[0])
     if (!rows.length) throw new Error('Fichier vide')
     const cols = Object.keys(rows[0])
-    // Colonne « code » : nom contenant « code », sinon « magasin » ; colonne « nombre » : nom contenant « objectif » ou « nb » / « nombre »
+    // Colonne « code » : nom contenant « code », sinon « magasin » ; colonne « nombre » : « objectif », « nb » / « nombre », ou « Total » (tableau Nombre de primes : un « Prime » par mois et par magasin)
     const colCode = cols.find(c => /code/.test(eaNorm(c))) || cols.find(c => /magasin|site|centre/.test(eaNorm(c)))
-    const colNb = cols.find(c => /objectif/.test(eaNorm(c)) && !/code/.test(eaNorm(c))) || cols.find(c => /^(nb|nombre)/.test(eaNorm(c)))
+    const colNb = cols.find(c => /objectif/.test(eaNorm(c)) && !/code/.test(eaNorm(c))) || cols.find(c => /^(nb|nombre)/.test(eaNorm(c))) || cols.find(c => eaNorm(c) === 'total')
     if (!colCode || !colNb) throw new Error('Colonnes non reconnues (' + cols.slice(0, 6).join(', ') + ')')
-    const lignes = rows.map(r => ({ code: r[colCode], nb: r[colNb] })).filter(l => l.code != null && l.nb != null)
+    // Changement de code en cours d'année (ex. Sceaux 257003 → 1132) : deux lignes portent le même numéro d'ordre (1re colonne) → on additionne et les deux codes reçoivent le total
+    const colRang = cols.find(c => c !== colCode && /^__empty$/i.test(c))
+    const nbDe = r => { const v = Number(String(r[colNb]).replace(',', '.')); return Number.isFinite(v) ? v : null }
+    const somme = {}
+    if (colRang) rows.forEach(r => { if (r[colRang] != null && r[colCode] != null && nbDe(r) != null) somme[r[colRang]] = (somme[r[colRang]] || 0) + nbDe(r) })
+    const nbRang = {}; if (colRang) rows.forEach(r => { if (r[colRang] != null) nbRang[r[colRang]] = (nbRang[r[colRang]] || 0) + 1 })
+    const lignes = rows.map(r => ({ code: r[colCode], nb: colRang && nbRang[r[colRang]] > 1 ? somme[r[colRang]] : r[colNb] })).filter(l => l.code != null && l.nb != null)
     const j = await eaApi('objectifs-import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lignes }) })
     showToast(j.nb + ' magasins importés (colonnes « ' + colCode + ' » et « ' + colNb + ' »)'); eaEtat()
   } catch (e) { showToast(e.message) } finally { input.value = '' }
