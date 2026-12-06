@@ -998,7 +998,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.06-4'
+const APP_VERSION = '2026.12.06-6'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3902,7 +3902,7 @@ function eaConstruireContrat(p, d, sigs, maxLignes) {
   }
   para('Le montant de l\'augmentation sera indiqué en janvier 2027 suivant les objectifs fixés en 2027.')
   para('La gratification sera répartie pour 70 % sur le salaire de base et 30 % sur la prime d\'objectif. ' + (manager ? 'Le salaire maximum (expert) d\'un manager ne peut dépasser 4000 € brut / mois. La prime sur l\'objectif ne peut dépasser 300 € brut / mois.' : 'Le salaire maximum (expert) d\'un collaborateur ne peut dépasser, en fonction du poste occupé : 3200 € brut / mois pour un opticien vendeur et un technicien audio, 3500 € brut / mois pour un optométriste et 5500 € brut / mois pour un audioprothésiste. La prime objectif ne pourra en aucun cas dépasser 300 € brut / mois.'))
-  para('Si le salaire expert est atteint, une prime de 500 € brut sera versée fin janvier 2027 si le CA ' + (manager ? 'magasin' : 'personnel') + ' est atteint. Cette prime évoluera chaque année et ne pourra excéder 1000 €.')
+  para('Si le salaire expert est atteint, une prime de ' + ((p.augmentation && p.augmentation.primeExpertContrat) || 500) + ' € brut sera versée fin janvier 2027 si le CA ' + (manager ? 'magasin' : 'personnel') + ' est atteint. Cette prime évoluera chaque année et ne pourra excéder 1000 €.')
   para('De même, l\'intégralité de cette augmentation ne sera effective qu\'à la condition que le siège n\'ait pas émis plus d\'un avertissement à titre individuel durant cette période.')
   para('Pour les magasins ayant un objectif annuel inférieur à 1 100 000 €, les objectifs individuels seront proratisés à raison de : l\'objectif annuel du magasin / 1 100 000.')
   para('Les résultats statistiques sont à prendre sur toute l\'année 2027.', { bold: true, color: NOIR })
@@ -4119,10 +4119,12 @@ function eaAfficherPersonne() {
     const champ = (k, lib, val) => '<label style="font-size:12px;">' + lib + ' (modifiable)</label><input type="number" data-k="' + k + '" data-orig="' + (val == null ? '' : Math.round(val)) + '" value="' + (cor[k] != null ? cor[k] : (val == null ? '' : Math.round(val))) + '" oninput="eaMotifAffiche(this)" style="width:140px;"' + disObj + '> '
       + '<input type="text" data-m="' + k + '" placeholder="Explication obligatoire" value="' + esc(mot[k] || '') + '" style="width:50%;display:' + (cor[k] != null ? '' : 'none') + ';"' + disObj + '><br>'
     h += '<div style="margin-top:10px;">' + champ('caPerso', 'CA personnel 2026', orig('caPerso')) + (p.manager ? champ('caMagasin', 'CA magasin 2026', orig('caMagasin')) : '') + '</div>'
+    // Prime salaire expert : 500 € automatiques ; l'AR saisit le montant réellement dû (+100 € par an, max 1000 €), le contrat affiche ce montant + 100 €
+    if (vueAr && a && a.primeExpertAuto > 0) h += '<div style="margin-top:10px;">' + champ('primeExpert', 'Prime salaire expert à verser (€) — 500 € calculés automatiquement ; si la prime a déjà été touchée l\'an dernier, saisir le montant dû (ex. 600 €)', a.primeExpertAuto) + '<span style="font-size:12px;opacity:.85;">Sur le contrat signé, la prime affichée est toujours ce montant + 100 € (plafond 1000 €).</span></div>'
     h += '<div style="margin-top:14px;padding:12px;border:2px solid #d03a2a;border-radius:8px;"><b>Augmentation 2027 : ' + ((a.fixe || a.primeObj) ? eaE(a.fixe + a.primeObj) + ' brut / mois, dont ' + eaE(a.fixe) + ' sur le salaire fixe (70 %) et ' + eaE(a.primeObj) + ' sur la prime d\'objectif (30 %)' : 'aucune augmentation du fixe ni de la prime d\'objectif') + '</b>'
-      + (a.primeSupplementaire ? '<br>+ prime exceptionnelle : <b>' + eaE(a.primeSupplementaire) + '</b> (versée une fois)' : '') + (a.primeExpert ? '<br>+ prime salaire expert : <b>' + eaE(a.primeExpert) + '</b> (versée fin janvier 2027)' : '') + (a.primeManagerCA ? '<br>+ prime annuelle manager (1/1000 du CA encaissé, magasin à 100 % ou plus) : <b>' + eaE(a.primeManagerCA) + '</b>' : '')
+      + (a.primeSupplementaire ? '<br>+ prime exceptionnelle : <b>' + eaE(a.primeSupplementaire) + '</b> (versée une fois)' : '') + (a.primeExpert ? '<br>+ prime salaire expert : <b>' + eaE(a.primeExpert) + '</b> (versée fin janvier 2027)' + (a.primeExpertContrat && a.primeExpertContrat !== a.primeExpert ? ' — affichée sur le contrat : <b>' + eaE(a.primeExpertContrat) + '</b>' : '') : '') + (a.primeManagerCA ? '<br>+ prime annuelle manager (1/1000 du CA encaissé, magasin à 100 % ou plus) : <b>' + eaE(a.primeManagerCA) + '</b>' : '')
     const mo = a.motifs || [], expl = []
-    if ((r.corrige || []).length) expl.push('Cette augmentation est calculée avec ta correction manuelle (' + r.corrige.map(k => k === 'caPerso' ? 'CA personnel' : 'CA magasin').join(', ') + ').')
+    if ((r.corrige || []).length) expl.push('Cette augmentation est calculée avec ta correction manuelle (' + r.corrige.map(k => k === 'caPerso' ? 'CA personnel' : k === 'caMagasin' ? 'CA magasin' : 'prime salaire expert').join(', ') + ').')
     if (a.expertCas2) expl.push('Le salaire expert est déjà atteint : seul l\'objectif de CA (cas 1) ouvre un droit à une prime. Les critères stat (cas 2) ne donnent pas d\'augmentation.')
     else if (mo.includes('expert')) expl.push('Le salaire expert est déjà atteint : pas d\'augmentation du fixe.')
     if (mo.includes('salaire')) expl.push('Le plafond de salaire du poste est atteint : la part qui le dépasse est versée en prime exceptionnelle.')
@@ -4200,7 +4202,7 @@ async function eaExporter() {
         'SALAIRE ACTUEL AU TEMPS DE TRAVAIL': s.salaireTps == null ? null : s.salaireTps, 'PRIME OBJ': s.primeObj == null ? null : s.primeObj, 'SALAIRE A 39H': s.salaire39 == null ? null : s.salaire39,
         'CONTRAT': c.eligible ? 'Oui' : 'Non', 'CAS': c.cas, 'CRITERES STAT ATTEINTS': c.eligible ? l.resultats.statsOk + '/' + l.resultats.statsTotal : null, 'MONTANT AUGMENTATION': c.montant,
         'AUGMENTATION SALAIRE POUR 39H': c.augFixe39, 'AUGMENTATION AU TEMPS DE TRAVAIL': c.augFixeTpsTravail, 'AUGMENTATION PRIME OBJECTIF': c.augPrime,
-        'PRIME EXCEPTIONNELLE': c.primeSupplementaire, 'DONT SUR DEPASSEMENT SALAIRE': c.primeExcFixe, 'DONT SUR DEPASSEMENT PRIME OBJ': c.primeExcPrime, 'ENVELOPPE AR SUR LE FIXE': l.enveloppe ? l.enveloppe.fixe : null, 'ENVELOPPE AR SUR LA PRIME OBJ': l.enveloppe ? l.enveloppe.prime : null, 'PRIME SALAIRE EXPERT': c.primeExpert, 'PRIME ANNUELLE MANAGER': c.primeManagerCA,
+        'PRIME EXCEPTIONNELLE': c.primeSupplementaire, 'DONT SUR DEPASSEMENT SALAIRE': c.primeExcFixe, 'DONT SUR DEPASSEMENT PRIME OBJ': c.primeExcPrime, 'ENVELOPPE AR SUR LE FIXE': l.enveloppe ? l.enveloppe.fixe : null, 'ENVELOPPE AR SUR LA PRIME OBJ': l.enveloppe ? l.enveloppe.prime : null, 'PRIME SALAIRE EXPERT': c.primeExpert, 'PRIME EXPERT AU CONTRAT': c.primeExpertContrat || null, 'PRIME ANNUELLE MANAGER': c.primeManagerCA,
         'NOUVEAU SALAIRE POUR 39H': c.nouveauSalaire39, 'NOUVEAU SALAIRE AU TEMPS DE TRAVAIL': c.nouveauSalaireTpsTravail, 'NOUVELLE PRIME OBJ': c.nouvellePrimeObj,
         'OBSERVATION': c.motifNonEligible || c.alertes.join(' | ') }
     })
