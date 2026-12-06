@@ -998,7 +998,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.06-2'
+const APP_VERSION = '2026.12.06-3'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -4043,7 +4043,8 @@ function eaReglesPdf() {
   doc.setFont('Montserrat', 'extrabold'); doc.setFontSize(13); doc.setTextColor(...RED)
   doc.text(pdfSafe('LE CADRE OU RÈGLES DU JEU'), mar, y); y += 5.5
   doc.setFont('Montserrat', 'normal'); doc.setFontSize(9); doc.setTextColor(...GRIS)
-  doc.text(pdfSafe('Date : ' + new Date().toLocaleDateString('fr-FR') + ' - Magasin : ' + eaMagLib(d) + ' (' + d.code + ')'), mar, y); y += 5
+  const mgr = d.equipe.filter(p => p.manager).map(p => (p.prenom + ' ' + p.nom).trim()).join(' et ')
+  doc.text(pdfSafe('Date : ' + new Date().toLocaleDateString('fr-FR') + (mgr ? ' - Manager : ' + mgr : '')), mar, y); y += 5
   const g = 5, bw = (LW - g) / 2, bh = (H - y - 16 - g) / 2
   EA_REGLES.forEach(([k, t, aide], i) => {
     const x = mar + (i % 2) * (bw + g), yy = y + Math.floor(i / 2) * (bh + g)
