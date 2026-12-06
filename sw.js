@@ -1,4 +1,4 @@
-const SW_VERSION = '2026.12.05-2'
+const SW_VERSION = '2026.12.06-1'
 const CACHE_NAME = 'suivi-managers-' + SW_VERSION
 
 self.addEventListener('install', (e) => {
