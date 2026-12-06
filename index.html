@@ -998,7 +998,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.06-1'
+const APP_VERSION = '2026.12.06-2'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3958,8 +3958,11 @@ async function eaEnveloppe() {
 async function eaValider() {
   if (!EA.sigAr || !EA.sigAr.ar) { showToast('Signe d\'abord dans le cadre'); return }
   eaSwotLu(); const sw = EA.equipe.swot || {}
-  if (!EA_SWOT.some(([k]) => (sw[k] || '').trim()) && !confirm('Le SWOT est vide. Valider quand même l\'équipe, le SWOT et les règles du jeu ?')) return
-  try { await eaApi('swot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, s: sw.s, w: sw.w, o: sw.o, t: sw.t, parAr: true }) }) } catch (e) { showToast(e.message); return }
+  const vide = []
+  if (!EA_SWOT.some(([k]) => (sw[k] || '').trim())) vide.push('Le SWOT')
+  if (!EA_REGLES.some(([k]) => (sw[k] || '').trim())) vide.push('Les règles du jeu')
+  if (vide.length && !confirm(vide.join(' et ') + (vide.length > 1 ? ' sont vides' : ' est vide') + '. Valider quand même l\'équipe, le SWOT et les règles du jeu ?')) return
+  try { await eaApi('swot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, s: sw.s, w: sw.w, o: sw.o, t: sw.t, rx: sw.rx, rs: sw.rs, rt: sw.rt, ri: sw.ri, parAr: true }) }) } catch (e) { showToast(e.message); return }
   try { await eaApi('valider', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, signatureAr: EA.sigAr.ar }) }); showToast('Équipe validée'); await eaOuvrirEquipe(); await eaApres_validation() } catch (e) { showToast(e.message) }
 }
 // L'AR valide aussi le SWOT et les règles du jeu : les deux PDF partent au magasin et à l'AR
@@ -3974,6 +3977,7 @@ async function eaRouvrir() {
 
 // ---------- SWOT et Règles du jeu (au-dessus de la liste de l'équipe) ----------
 const EA_SWOT = [['s', 'Forces', 'Ce qui fonctionne bien dans le magasin (interne)'], ['w', 'Faiblesses', 'Ce que nous devons améliorer (interne)'], ['o', 'Opportunités', 'Ce que l\'environnement nous offre (externe)'], ['t', 'Menaces', 'Ce qui peut nous freiner (externe)']]
+const EA_REGLES = [['rx', 'Les exigences', 'Ce que chacun doit toujours respecter'], ['rs', 'Les souhaits', 'Ce que nous aimerions voir dans l\'équipe'], ['rt', 'Les tolérances', 'Ce qui est accepté dans certaines limites'], ['ri', 'Les interdits', 'Ce qui ne doit jamais arriver']]
 function eaMagLib(d) { const mag = (state.magasins || []).find(m => String(m.code) === String(d.code)); return (mag && mag.libelle) || '' }
 function eaCartesSwotRegles(d) {
   const esc = escapeHtmlClient, sw = d.swot || {}, valide = !!(d.validation && d.validation.valide), verrou = valide && d.vue !== 'ar'
@@ -3984,17 +3988,17 @@ function eaCartesSwotRegles(d) {
     h += '<div style="margin-top:8px;"><label style="font-size:13px;"><b>' + t + '</b> — ' + aide + '</label><div class="ta-wrap"><textarea id="ea-sw-' + k + '" rows="3" maxlength="900" oninput="eaSwotLu()"' + (verrou ? ' disabled' : '') + '>' + esc(sw[k] || '') + '</textarea>' + (verrou ? '' : '<button type="button" class="mic-btn" onclick="toggleDictation(\'ea-sw-' + k + '\', this)">🎤</button>') + '</div></div>'
   })
   h += '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' + (verrou ? '<span style="font-size:12px;opacity:.75;">Équipe validée : seul l\'animateur réseau peut modifier.</span>' : '<button type="button" class="btn-primary" onclick="eaSauverSwot()">Enregistrer le SWOT</button>') + '<button type="button" onclick="eaVoirDoc(\'swot\')">📄 Voir le PDF</button>' + btnEnvoi('swot') + '</div></div>'
-  const m27 = d.magasin2027 && d.magasin2027.objectif != null ? d.magasin2027.objectif : null
-  const nb = d.equipe.filter(p => p.saisie && p.saisie.objectif2027 != null && !p.saisie.absent).length
-  h += '<div style="margin:12px 0;padding:12px;border:1px solid #888;border-radius:8px;"><b>Règles du jeu 2027</b> <span style="font-size:12px;opacity:.8;">(PDF paysage, généré automatiquement)</span>'
-    + '<p style="font-size:13px;margin:6px 0;">Objectif annuel 2027 du magasin : ' + (m27 != null ? '<b>' + eaE(m27) + '</b>' : '<span style="color:#f59e0b;">pas encore importé</span>') + ' · objectifs individuels saisis : <b>' + nb + ' / ' + d.equipe.length + '</b>. Le document reprend les objectifs du magasin et des critères stat, les gratifications possibles (collaborateur et manager) et les objectifs individuels de l\'équipe.</p>'
-    + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><button type="button" onclick="eaVoirDoc(\'regles\')">📄 Voir le PDF (paysage)</button>' + btnEnvoi('regles') + '</div></div>'
+  h += '<div style="margin:12px 0;padding:12px;border:1px solid #888;border-radius:8px;"><b>Règles du jeu du magasin</b> <span style="font-size:12px;opacity:.8;">(le cadre, PDF paysage, à construire avec l\'équipe)</span>'
+  EA_REGLES.forEach(([k, t, aide]) => {
+    h += '<div style="margin-top:8px;"><label style="font-size:13px;"><b>' + t + '</b> — ' + aide + '</label><div class="ta-wrap"><textarea id="ea-rj-' + k + '" rows="3" maxlength="900" oninput="eaSwotLu()"' + (verrou ? ' disabled' : '') + '>' + esc(sw[k] || '') + '</textarea>' + (verrou ? '' : '<button type="button" class="mic-btn" onclick="toggleDictation(\'ea-rj-' + k + '\', this)">🎤</button>') + '</div></div>'
+  })
+  h += '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' + (verrou ? '<span style="font-size:12px;opacity:.75;">Équipe validée : seul l\'animateur réseau peut modifier.</span>' : '<button type="button" class="btn-primary" onclick="eaSauverSwot()">Enregistrer les règles du jeu</button>') + '<button type="button" onclick="eaVoirDoc(\'regles\')">📄 Voir le PDF (paysage)</button>' + btnEnvoi('regles') + '</div></div>'
   return h
 }
-function eaSwotLu() { const d = EA.equipe; if (!d) return; d.swot = d.swot || {}; EA_SWOT.forEach(([k]) => { const e = document.getElementById('ea-sw-' + k); if (e) d.swot[k] = e.value }) }
+function eaSwotLu() { const d = EA.equipe; if (!d) return; d.swot = d.swot || {}; EA_SWOT.forEach(([k]) => { const e = document.getElementById('ea-sw-' + k); if (e) d.swot[k] = e.value }); EA_REGLES.forEach(([k]) => { const e = document.getElementById('ea-rj-' + k); if (e) d.swot[k] = e.value }) }
 async function eaSauverSwot() {
   eaSwotLu(); const d = EA.equipe, sw = d.swot
-  try { await eaApi('swot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: d.code, s: sw.s, w: sw.w, o: sw.o, t: sw.t, parAr: d.vue === 'ar' }) }); showToast('SWOT enregistré') } catch (e) { showToast(e.message) }
+  try { await eaApi('swot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: d.code, s: sw.s, w: sw.w, o: sw.o, t: sw.t, rx: sw.rx, rs: sw.rs, rt: sw.rt, ri: sw.ri, parAr: d.vue === 'ar' }) }); showToast('SWOT et règles du jeu enregistrés') } catch (e) { showToast(e.message) }
 }
 // Cadre commun : en-tête charte, bandeau de sous-titre
 function eaDocBase(orientation, titre) {
@@ -4034,46 +4038,21 @@ function eaSwotPdf() {
   return doc
 }
 function eaReglesPdf() {
-  const d = EA.equipe, { doc, W, H, mar, y: y0 } = eaDocBase('landscape', 'Les règles du jeu 2027'), S = pdfSafe
-  const m27 = d.magasin2027 && d.magasin2027.objectif != null ? d.magasin2027.objectif : null, f = d.magasin2027 && d.magasin2027.facteur != null ? d.magasin2027.facteur : null
-  const fe = n => Number(n).toLocaleString('fr-FR') + ' €'
-  let y = y0 - 1
+  const d = EA.equipe, sw = d.swot || {}, { doc, W, H, mar, y: y0 } = eaDocBase('landscape', 'Règles du jeu')
+  const LW = W - 2 * mar; let y = y0 - 1
+  doc.setFont('Montserrat', 'extrabold'); doc.setFontSize(13); doc.setTextColor(...RED)
+  doc.text(pdfSafe('LE CADRE OU RÈGLES DU JEU'), mar, y); y += 5.5
   doc.setFont('Montserrat', 'normal'); doc.setFontSize(9); doc.setTextColor(...GRIS)
-  doc.text(S('Ce que l\'équipe peut gagner en 2027 : objectifs du magasin, critères stat et gratifications du contrat annuel'), mar, y); y += 6
-  const g = 6, cw = (W - 2 * mar - 2 * g) / 3, x1 = mar, x2 = mar + cw + g, x3 = mar + 2 * (cw + g), bas = H - 16
-  const boite = (x, titre, h) => { doc.setFillColor(...ROSE); doc.roundedRect(x, y, cw, h, 2, 2, 'F'); doc.setFillColor(...RED); doc.roundedRect(x, y, cw, 9, 2, 2, 'F'); doc.rect(x, y + 5, cw, 4, 'F'); doc.setFont('Montserrat', 'extrabold'); doc.setFontSize(10.5); doc.setTextColor(255, 255, 255); doc.text(S(titre), x + 3, y + 6.2) }
-  const ligne = (x, yy, a, b, o) => { o = o || {}; doc.setFont('Montserrat', o.bold ? 'bold' : 'normal'); doc.setFontSize(o.size || 9); doc.setTextColor(...(o.color || [44, 44, 42])); const lg = doc.splitTextToSize(S(a), (o.w || cw - 8) - (b ? 24 : 0)); lg.forEach((l, i) => doc.text(l, x + 4, yy + i * 4.1)); if (b) { doc.setFont('Montserrat', 'bold'); doc.text(S(b), x + cw - 4, yy, { align: 'right' }) } return lg.length * 4.1 }
-  const hb = bas - y
-  // Colonne 1 : objectifs du magasin et critères stat
-  boite(x1, 'Les objectifs du magasin', hb)
-  let yy = y + 16
-  doc.setFont('Montserrat', 'bold'); doc.setFontSize(8); doc.setTextColor(...GRIS); doc.text(S('OBJECTIF ANNUEL DE CA 2027 DU MAGASIN'), x1 + 4, yy); yy += 7
-  doc.setFont('Montserrat', 'extrabold'); doc.setFontSize(18); doc.setTextColor(...RED); doc.text(S(m27 != null ? fe(m27) : 'à confirmer'), x1 + 4, yy); yy += 6
-  if (f != null && f < 1) { doc.setFont('Montserrat', 'normal'); doc.setFontSize(7.5); doc.setTextColor(44, 44, 42); doc.splitTextToSize(S('Magasin sous 1 100 000 € : les objectifs individuels sont proratisés (' + (Math.round(f * 1000) / 10).toString().replace('.', ',') + ' %) pour savoir s\'ils sont atteints.'), cw - 8).forEach(l => { doc.text(l, x1 + 4, yy); yy += 3.4 }) }
-  yy += 3
-  ;[['Critères stat - collaborateurs optique', EA_CIBLES_2027.optique], ['Critères stat - collaborateurs audio', EA_CIBLES_2027.audio]].forEach(([t, l]) => {
-    doc.setFont('Montserrat', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...RED); doc.text(S(t), x1 + 4, yy); yy += 4.6
-    l.forEach(([a, b]) => { yy += ligne(x1, yy, a, String(b).replace(/^≥\s*/, '>= ')) + 0.8 }); yy += 2
+  doc.text(pdfSafe('Date : ' + new Date().toLocaleDateString('fr-FR') + ' - Magasin : ' + eaMagLib(d) + ' (' + d.code + ')'), mar, y); y += 5
+  const g = 5, bw = (LW - g) / 2, bh = (H - y - 16 - g) / 2
+  EA_REGLES.forEach(([k, t, aide], i) => {
+    const x = mar + (i % 2) * (bw + g), yy = y + Math.floor(i / 2) * (bh + g)
+    doc.setFillColor(...ROSE); doc.roundedRect(x, yy, bw, bh, 2, 2, 'F')
+    doc.setFillColor(...RED); doc.roundedRect(x, yy, bw, 11, 2, 2, 'F'); doc.rect(x, yy + 6, bw, 5, 'F')
+    doc.setFont('Montserrat', 'extrabold'); doc.setFontSize(12); doc.setTextColor(255, 255, 255); doc.text(pdfSafe(t.toUpperCase()), x + 3, yy + 5.6)
+    doc.setFont('Montserrat', 'normal'); doc.setFontSize(7); doc.text(pdfSafe(aide), x + 3, yy + 9.3)
+    eaTexteDansCadre(doc, sw[k], x + 1, yy + 12, bw - 2, bh - 13, 11)
   })
-  doc.setFont('Montserrat', 'italic'); doc.setFontSize(7.5); doc.setTextColor(44, 44, 42)
-  doc.splitTextToSize(S('Pour le manager : les 10 critères du magasin (optique + audio).'), cw - 8).forEach(l => { doc.text(l, x1 + 4, yy); yy += 3.4 })
-  // Colonne 2 : gratifications
-  boite(x2, 'Ce que l\'on peut gagner (€ brut / mois)', hb)
-  yy = y + 16
-  const bloc = (t, lg) => { doc.setFont('Montserrat', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...RED); doc.text(S(t), x2 + 4, yy); yy += 5; lg.forEach(([a, b, o]) => { yy += ligne(x2, yy, a, b, o) + 1.2 }); yy += 3 }
-  bloc('Collaborateur', [['Cas 1 - L\'objectif de CA individuel est réalisé', '150 €', { bold: true }], ['Cas 2 - L\'objectif de CA individuel n\'est pas réalisé :', '', { bold: true }], ['   CA du magasin totalement réalisé', '40 €'], ['   3 critères stat sur 5 réalisés', '30 €']])
-  bloc('Manager', [['Cas 1 - L\'objectif de CA du magasin est réalisé', '220 €', { bold: true }], ['Cas 2 - L\'objectif de CA du magasin n\'est pas réalisé :', '', { bold: true }], ['   CA individuel réalisé', '40 €'], ['   6 critères stat sur 10 réalisés', '40 €'], ['   Client mystère supérieur ou égal à 70/100', '20 €']])
-  doc.setFont('Montserrat', 'italic'); doc.setFontSize(7.5); doc.setTextColor(44, 44, 42)
-  doc.splitTextToSize(S('L\'intégralité de la gratification n\'est effective que si le siège n\'a pas émis plus d\'un avertissement individuel sur la période.'), cw - 8).forEach(l => { doc.text(l, x2 + 4, yy); yy += 3.4 })
-  // Colonne 3 : objectifs individuels
-  boite(x3, 'Les objectifs de CA individuels 2027', hb)
-  yy = y + 16
-  const pers = d.equipe.filter(p => p.saisie && p.saisie.objectif2027 != null && !p.saisie.absent).sort((a, b) => (a.manager ? 1 : 0) - (b.manager ? 1 : 0) || (a.nom || '').localeCompare(b.nom || '', 'fr'))
-  doc.setFont('Montserrat', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...GRIS); doc.text(S('COLLABORATEUR'), x3 + 4, yy); doc.text(S('OBJECTIF ANNUEL'), x3 + cw - 4, yy, { align: 'right' }); yy += 5
-  const pas = Math.min(7, (bas - yy - 14) / Math.max(1, pers.length))
-  pers.forEach(p => { doc.setFont('Montserrat', 'normal'); doc.setFontSize(Math.min(9.5, pas * 1.25)); doc.setTextColor(44, 44, 42); doc.text(S((p.prenom + ' ' + p.nom).trim() + (p.manager ? ' (manager)' : '')), x3 + 4, yy); doc.setFont('Montserrat', 'bold'); doc.text(S(fe(p.saisie.objectif2027)), x3 + cw - 4, yy, { align: 'right' }); yy += pas })
-  if (!pers.length) { doc.setFont('Montserrat', 'italic'); doc.setFontSize(8.5); doc.setTextColor(...GRIS); doc.text(S('Objectifs individuels à saisir lors des entretiens.'), x3 + 4, yy) }
-  else if (f != null && f < 1) { yy += 2; doc.setFont('Montserrat', 'italic'); doc.setFontSize(7.5); doc.setTextColor(44, 44, 42); doc.splitTextToSize(S('Objectif annuel brut. Pour tester l\'atteinte, il est proratisé à ' + (Math.round(f * 1000) / 10).toString().replace('.', ',') + ' %.'), cw - 8).forEach(l => { doc.text(l, x3 + 4, yy); yy += 3.4 }) }
   pdfFooter(doc, W, H, mar, 1, 1)
   return doc
 }
