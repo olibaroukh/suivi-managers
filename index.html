@@ -1000,7 +1000,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.06-8'
+const APP_VERSION = '2026.12.06-9'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3646,7 +3646,7 @@ async function eaEnregistrerSigOlivier() {
 async function eaDemanderDerog() {
   const motif = (document.getElementById('ea-derog-motif') || {}).value || ''
   if (!motif.trim()) { showToast('Explique pourquoi la moyenne est plus basse'); return }
-  try { await eaApi('derogation-demande', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, motif }) }); showToast('Demande envoyée à Olivier'); eaOuvrirEquipe() } catch (e) { showToast(e.message) }
+  try { const j = await eaApi('derogation-demande', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, motif }) }); showToast(j.accordee ? 'Moyenne plus basse acceptée' : 'Demande envoyée à Olivier'); eaOuvrirEquipe() } catch (e) { showToast(e.message) }
 }
 async function eaEtat() {
   try {
@@ -3797,14 +3797,14 @@ function eaAfficherEquipe() {
     const m = d.moyenne, dv = m.derogation, fm = n => Number(n).toLocaleString('fr-FR') + ' €'
     let b = '<div style="margin-top:14px;padding:10px;border:1px solid ' + (m.ok ? '#16a34a' : '#d03a2a') + ';border-radius:8px;"><b>Moyenne des objectifs individuels 2027 (bruts) : ' + fm(m.valeur) + '</b> sur ' + m.n + ' collaborateur(s) — minimum demandé : ' + fm(m.seuil) + '.'
     if (!m.sous) b += ' <span style="color:#16a34a;">✔</span>'
-    else if (m.ok) b += '<br><span style="color:#16a34a;">✔ Moyenne plus basse acceptée par Olivier.</span>'
+    else if (m.ok) b += '<br><span style="color:#16a34a;">✔ Moyenne plus basse acceptée ' + (d.signeParAr ? 'par l\'AR (magasin autonome)' : 'par Olivier') + '.</span>'
     else {
-      b += '<br>Seul Olivier peut accepter une moyenne plus basse, <b>avant la signature de l\'AR</b>.'
+      b += d.signeParAr ? '<br>Magasin autonome : tu peux accepter toi-même une moyenne plus basse, <b>avant ta signature</b>.' : '<br>Seul Olivier peut accepter une moyenne plus basse, <b>avant la signature de l\'AR</b>.'
       if (dv && dv.statut === 'demandee') b += '<br><b>Demande en attente</b> (' + esc(dv.motif || '') + ')' + (eaAdmin() ? '<br><button type="button" class="btn-primary" onclick="eaDecider(\'' + esc(String(d.code)) + '\', true)">Accorder</button> <button type="button" onclick="eaDecider(\'' + esc(String(d.code)) + '\', false)">Refuser</button>' : '')
       else {
         if (dv && dv.statut === 'refusee') b += '<br><span style="color:#dc2626;">Demande refusée par Olivier : relève les objectifs ou fais une nouvelle demande.</span>'
         else if (dv && dv.statut === 'accordee') b += '<br><span style="color:#dc2626;">L\'accord précédent portait sur une moyenne plus haute : nouvelle demande nécessaire.</span>'
-        b += '<br><textarea id="ea-derog-motif" rows="2" style="width:95%;" placeholder="Pourquoi cette moyenne est-elle plus basse ? (petit magasin, effectif réduit…)"></textarea><br><button type="button" onclick="eaDemanderDerog()">Demander l\'accord d\'Olivier</button>'
+        b += '<br><textarea id="ea-derog-motif" rows="2" style="width:95%;" placeholder="Pourquoi cette moyenne est-elle plus basse ? (petit magasin, effectif réduit…)"></textarea><br><button type="button" onclick="eaDemanderDerog()">' + (d.signeParAr ? 'Accepter cette moyenne plus basse' : 'Demander l\'accord d\'Olivier') + '</button>'
       }
     }
     h += b + '</div>'
