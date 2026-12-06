@@ -998,7 +998,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.05-2'
+const APP_VERSION = '2026.12.06-4'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3781,6 +3781,7 @@ function eaAfficherEquipe() {
   const esc = escapeHtmlClient, zone = document.getElementById('ea-equipe')
   const fait = d.equipe.filter(p => ['signe', 'absent'].includes(eaStatutDe(p))).length
   let h = '<p><b>' + fait + ' / ' + d.equipe.length + ' entretiens traités</b> (signés ou marqués absents)' + (d.enveloppe ? ' · enveloppe de l\'AR : ' + eaE(d.enveloppe.utilise) + ' / ' + eaE(d.enveloppe.plafond) + ' utilisés' : '') + '. Résultats cumulés à fin ' + esc(d.mois) + (d.projection ? ' (CA projeté à fin décembre)' : '') + '.</p>'
+  h += eaCartesSwotRegles(d)
   d.equipe.forEach((p, i) => {
     const st = EA_STATUT[eaStatutDe(p)] || ['À faire', '#dc2626']
     h += '<div class="search-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;" onclick="eaOuvrirPersonne(' + i + ')"><div><b>' + esc(p.prenom + ' ' + p.nom) + '</b> — ' + esc(p.poste || '') + (p.nouveau ? ' <span style="opacity:.7;">(arrivé(e) après janvier 2026)</span>' : '') + (p.ajoute ? ' <span style="opacity:.7;">(ajouté(e) à la main)</span> <a href="#" onclick="event.stopPropagation(); eaRetirer(' + i + '); return false;" style="font-size:12px;">retirer</a>' : '') + '</div><span style="color:' + st[1] + ';white-space:nowrap;">● ' + st[0] + '</span></div>'
@@ -3956,11 +3957,121 @@ async function eaEnveloppe() {
 }
 async function eaValider() {
   if (!EA.sigAr || !EA.sigAr.ar) { showToast('Signe d\'abord dans le cadre'); return }
-  try { await eaApi('valider', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, signatureAr: EA.sigAr.ar }) }); showToast('Équipe validée'); eaOuvrirEquipe() } catch (e) { showToast(e.message) }
+  eaSwotLu(); const sw = EA.equipe.swot || {}
+  const vide = []
+  if (!EA_SWOT.some(([k]) => (sw[k] || '').trim())) vide.push('Le SWOT')
+  if (!EA_REGLES.some(([k]) => (sw[k] || '').trim())) vide.push('Les règles du jeu')
+  if (vide.length && !confirm(vide.join(' et ') + (vide.length > 1 ? ' sont vides' : ' est vide') + '. Valider quand même l\'équipe, le SWOT et les règles du jeu ?')) return
+  try { await eaApi('swot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, s: sw.s, w: sw.w, o: sw.o, t: sw.t, rx: sw.rx, rs: sw.rs, rt: sw.rt, ri: sw.ri, parAr: true }) }) } catch (e) { showToast(e.message); return }
+  try { await eaApi('valider', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, signatureAr: EA.sigAr.ar }) }); showToast('Équipe validée'); await eaOuvrirEquipe(); await eaApres_validation() } catch (e) { showToast(e.message) }
+}
+// L'AR valide aussi le SWOT et les règles du jeu : les deux PDF partent au magasin et à l'AR
+async function eaApres_validation() {
+  const a = await eaEnvoyerDoc('swot', true), b = await eaEnvoyerDoc('regles', true)
+  showToast(a && b ? 'SWOT envoyé par mail au magasin et à l\'AR, règles du jeu envoyées sur l\'écran du magasin' : 'Équipe validée, mais l\'envoi du SWOT ou des règles du jeu a échoué : utilise « Renvoyer »'); eaAfficherEquipe()
 }
 async function eaRouvrir() {
   if (!confirm('Rouvrir la validation ? Le manager pourra de nouveau modifier les objectifs et la signature de l\'AR sera à reposer.')) return
   try { await eaApi('rouvrir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code }) }); eaOuvrirEquipe() } catch (e) { showToast(e.message) }
+}
+
+// ---------- SWOT et Règles du jeu (au-dessus de la liste de l'équipe) ----------
+const EA_SWOT = [['s', 'Forces', 'Ce qui fonctionne bien dans le magasin (interne)'], ['w', 'Faiblesses', 'Ce que nous devons améliorer (interne)'], ['o', 'Opportunités', 'Ce que l\'environnement nous offre (externe)'], ['t', 'Menaces', 'Ce qui peut nous freiner (externe)']]
+const EA_REGLES = [['rx', 'Les exigences', 'Ce que chacun doit toujours respecter'], ['rs', 'Les souhaits', 'Ce que nous aimerions voir dans l\'équipe'], ['rt', 'Les tolérances', 'Ce qui est accepté dans certaines limites'], ['ri', 'Les interdits', 'Ce qui ne doit jamais arriver']]
+function eaMagLib(d) { const mag = (state.magasins || []).find(m => String(m.code) === String(d.code)); return (mag && mag.libelle) || '' }
+function eaCartesSwotRegles(d) {
+  const esc = escapeHtmlClient, sw = d.swot || {}, valide = !!(d.validation && d.validation.valide), verrou = valide && d.vue !== 'ar'
+  const env = t => { const e = (sw.envois || {})[t]; return e ? '<span style="font-size:12px;color:#16a34a;">✔ envoyé le ' + new Date(e.le).toLocaleDateString('fr-FR') + '</span>' : '' }
+  const btnEnvoi = t => valide ? '<button type="button" onclick="eaEnvoyerDoc(\'' + t + '\')">' + (t === 'regles' ? '📺 ' + (((sw.envois || {})[t]) ? 'Renvoyer' : 'Envoyer') + ' sur l\'écran du magasin' : '✉ ' + (((sw.envois || {})[t]) ? 'Renvoyer' : 'Envoyer') + ' au magasin et à l\'AR') + '</button> ' + env(t) : '<span style="font-size:12px;opacity:.75;">' + (t === 'regles' ? 'Envoi automatique sur l\'écran du magasin quand l\'AR valide l\'équipe.' : 'Envoi automatique au magasin et à l\'AR quand l\'AR valide l\'équipe.') + '</span>'
+  let h = '<div style="margin:12px 0;padding:12px;border:1px solid #888;border-radius:8px;"><b>SWOT du magasin</b> <span style="font-size:12px;opacity:.8;">(une page, à valider avec l\'animateur réseau)</span>'
+  EA_SWOT.forEach(([k, t, aide]) => {
+    h += '<div style="margin-top:8px;"><label style="font-size:13px;"><b>' + t + '</b> — ' + aide + '</label><div class="ta-wrap"><textarea id="ea-sw-' + k + '" rows="3" maxlength="900" oninput="eaSwotLu()"' + (verrou ? ' disabled' : '') + '>' + esc(sw[k] || '') + '</textarea>' + (verrou ? '' : '<button type="button" class="mic-btn" onclick="toggleDictation(\'ea-sw-' + k + '\', this)">🎤</button>') + '</div></div>'
+  })
+  h += '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' + (verrou ? '<span style="font-size:12px;opacity:.75;">Équipe validée : seul l\'animateur réseau peut modifier.</span>' : '<button type="button" class="btn-primary" onclick="eaSauverSwot()">Enregistrer le SWOT</button>') + '<button type="button" onclick="eaVoirDoc(\'swot\')">📄 Voir le PDF</button>' + btnEnvoi('swot') + '</div></div>'
+  h += '<div style="margin:12px 0;padding:12px;border:1px solid #888;border-radius:8px;"><b>Règles du jeu du magasin</b> <span style="font-size:12px;opacity:.8;">(le cadre, PDF paysage, affiché sur l\'écran du magasin ; export possible)</span>'
+  EA_REGLES.forEach(([k, t, aide]) => {
+    h += '<div style="margin-top:8px;"><label style="font-size:13px;"><b>' + t + '</b> — ' + aide + '</label><div class="ta-wrap"><textarea id="ea-rj-' + k + '" rows="3" maxlength="900" oninput="eaSwotLu()"' + (verrou ? ' disabled' : '') + '>' + esc(sw[k] || '') + '</textarea>' + (verrou ? '' : '<button type="button" class="mic-btn" onclick="toggleDictation(\'ea-rj-' + k + '\', this)">🎤</button>') + '</div></div>'
+  })
+  h += '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' + (verrou ? '<span style="font-size:12px;opacity:.75;">Équipe validée : seul l\'animateur réseau peut modifier.</span>' : '<button type="button" class="btn-primary" onclick="eaSauverSwot()">Enregistrer les règles du jeu</button>') + '<button type="button" onclick="eaVoirDoc(\'regles\')">📄 Voir / exporter le PDF (paysage)</button>' + btnEnvoi('regles') + '</div></div>'
+  return h
+}
+function eaSwotLu() { const d = EA.equipe; if (!d) return; d.swot = d.swot || {}; EA_SWOT.forEach(([k]) => { const e = document.getElementById('ea-sw-' + k); if (e) d.swot[k] = e.value }); EA_REGLES.forEach(([k]) => { const e = document.getElementById('ea-rj-' + k); if (e) d.swot[k] = e.value }) }
+async function eaSauverSwot() {
+  eaSwotLu(); const d = EA.equipe, sw = d.swot
+  try { await eaApi('swot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: d.code, s: sw.s, w: sw.w, o: sw.o, t: sw.t, rx: sw.rx, rs: sw.rs, rt: sw.rt, ri: sw.ri, parAr: d.vue === 'ar' }) }); showToast('SWOT et règles du jeu enregistrés') } catch (e) { showToast(e.message) }
+}
+// Cadre commun : en-tête charte, bandeau de sous-titre
+function eaDocBase(orientation, titre) {
+  const { jsPDF } = window.jspdf, doc = new jsPDF({ orientation, unit: 'mm', format: 'a4', compress: true })
+  setupMontserratFont(doc)
+  const W = orientation === 'landscape' ? 297 : 210, H = orientation === 'landscape' ? 210 : 297, mar = 12
+  const y = pdfHeader(doc, W, mar, titre, eaMagLib(EA.equipe), '')
+  return { doc, W, H, mar, y }
+}
+function eaTexteDansCadre(doc, txt, x, y, w, h, tailleMax) {
+  const S = pdfSafe, paras = String(txt || '').split(/\r?\n/).filter(l => l.trim() !== '')
+  for (let fs = tailleMax; fs >= 6; fs -= 0.5) {
+    doc.setFont('Montserrat', 'normal'); doc.setFontSize(fs)
+    const lh = fs * 0.43, lignes = []
+    paras.forEach(p => { doc.splitTextToSize('• ' + S(p.replace(/^[•\-–]\s*/, '')), w - 4).forEach((l, i) => lignes.push(i ? '  ' + l : l)) })
+    if (lignes.length * lh <= h - 3 || fs <= 6) {
+      doc.setTextColor(44, 44, 42); let yy = y + 2
+      lignes.forEach(l => { if (yy + lh <= y + h) doc.text(l, x + 2, yy + lh * 0.8); yy += lh }); return
+    }
+  }
+}
+function eaSwotPdf() {
+  const d = EA.equipe, sw = d.swot || {}, { doc, W, H, mar, y: y0 } = eaDocBase('portrait', 'SWOT du magasin')
+  const LW = W - 2 * mar; let y = y0 - 1
+  doc.setFont('Montserrat', 'normal'); doc.setFontSize(9); doc.setTextColor(...GRIS)
+  const mgr = d.equipe.filter(p => p.manager).map(p => (p.prenom + ' ' + p.nom).trim()).join(' et ')
+  doc.text(pdfSafe('Date : ' + new Date().toLocaleDateString('fr-FR') + (mgr ? ' - Manager : ' + mgr : '')), mar, y); y += 6
+  const g = 5, bw = (LW - g) / 2, bh = (H - y - 18 - g) / 2
+  EA_SWOT.forEach(([k, t, aide], i) => {
+    const x = mar + (i % 2) * (bw + g), yy = y + Math.floor(i / 2) * (bh + g)
+    doc.setFillColor(...ROSE); doc.roundedRect(x, yy, bw, bh, 2, 2, 'F')
+    doc.setFillColor(...RED); doc.roundedRect(x, yy, bw, 11, 2, 2, 'F'); doc.rect(x, yy + 6, bw, 5, 'F')
+    doc.setFont('Montserrat', 'extrabold'); doc.setFontSize(12); doc.setTextColor(255, 255, 255); doc.text(pdfSafe(t.toUpperCase()), x + 3, yy + 5.6)
+    doc.setFont('Montserrat', 'normal'); doc.setFontSize(7); doc.text(pdfSafe(aide), x + 3, yy + 9.3)
+    eaTexteDansCadre(doc, sw[k], x + 1, yy + 12, bw - 2, bh - 13, 11)
+  })
+  pdfFooter(doc, W, H, mar, 1, 1)
+  return doc
+}
+function eaReglesPdf() {
+  const d = EA.equipe, sw = d.swot || {}, { doc, W, H, mar, y: y0 } = eaDocBase('landscape', 'Règles du jeu')
+  const LW = W - 2 * mar; let y = y0 - 1
+  doc.setFont('Montserrat', 'extrabold'); doc.setFontSize(13); doc.setTextColor(...RED)
+  doc.text(pdfSafe('LE CADRE OU RÈGLES DU JEU'), mar, y); y += 5.5
+  doc.setFont('Montserrat', 'normal'); doc.setFontSize(9); doc.setTextColor(...GRIS)
+  const mgr = d.equipe.filter(p => p.manager).map(p => (p.prenom + ' ' + p.nom).trim()).join(' et ')
+  doc.text(pdfSafe('Date : ' + new Date().toLocaleDateString('fr-FR') + (mgr ? ' - Manager : ' + mgr : '')), mar, y); y += 5
+  const g = 5, bw = (LW - g) / 2, bh = (H - y - 16 - g) / 2
+  EA_REGLES.forEach(([k, t, aide], i) => {
+    const x = mar + (i % 2) * (bw + g), yy = y + Math.floor(i / 2) * (bh + g)
+    doc.setFillColor(...ROSE); doc.roundedRect(x, yy, bw, bh, 2, 2, 'F')
+    doc.setFillColor(...RED); doc.roundedRect(x, yy, bw, 11, 2, 2, 'F'); doc.rect(x, yy + 6, bw, 5, 'F')
+    doc.setFont('Montserrat', 'extrabold'); doc.setFontSize(12); doc.setTextColor(255, 255, 255); doc.text(pdfSafe(t.toUpperCase()), x + 3, yy + 5.6)
+    doc.setFont('Montserrat', 'normal'); doc.setFontSize(7); doc.text(pdfSafe(aide), x + 3, yy + 9.3)
+    eaTexteDansCadre(doc, sw[k], x + 1, yy + 12, bw - 2, bh - 13, 11)
+  })
+  pdfFooter(doc, W, H, mar, 1, 1)
+  return doc
+}
+function eaDocDe(type) { eaSwotLu(); return type === 'swot' ? eaSwotPdf() : eaReglesPdf() }
+function eaVoirDoc(type) {
+  try { const doc = eaDocDe(type); const url = URL.createObjectURL(doc.output('blob')); window.open(url, '_blank') || (location.href = url) } catch (e) { console.error(e); showToast('PDF impossible : ' + e.message) }
+}
+async function eaEnvoyerDoc(type, silencieux) {
+  const d = EA.equipe, nom = type === 'swot' ? 'le SWOT' : 'les règles du jeu'
+  if (!silencieux && !confirm(type === 'swot' ? 'Envoyer le SWOT par mail au magasin et à l\'animateur réseau ?' : 'Envoyer les règles du jeu sur l\'écran du magasin ?')) return
+  try {
+    const doc = eaDocDe(type), pdfBase64 = arrayBufferToBase64(doc.output('arraybuffer'))
+    const j = await eaApi('envoyer-document', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: d.code, type, filename: (type === 'swot' ? 'SWOT - ' : 'Règles du jeu 2027 - ') + eaMagLib(d) + '.pdf', pdfBase64 }) })
+    d.swot = d.swot || {}; d.swot.envois = Object.assign(d.swot.envois || {}, { [type]: { le: new Date().toISOString(), a: j.envoyeA } })
+    if (!silencieux) { showToast(nom.charAt(0).toUpperCase() + nom.slice(1) + ' envoyé' + (type === 'swot' ? ' à ' : ' sur l\'') + j.envoyeA.join(', ')); eaAfficherEquipe() }
+    return true
+  } catch (e) { showToast(e.message); return false }
 }
 function eaOuvrirPersonne(i) {
   EA.i = i; EA.sig = Object.assign({ collab: null, manager: null }, (EA.equipe.equipe[i].saisie || {}).signatures || {})
