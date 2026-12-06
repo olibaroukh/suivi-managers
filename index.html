@@ -425,7 +425,9 @@ select,input,textarea,button{font-family:inherit}
       <div id="ea-admin">
       <p id="ea-etat" style="font-size:13px;opacity:.8;"></p>
       <label for="ea-fichier"><b>1. Tableau des salaires</b> (Excel : MATRICULE, NOM, PRENOM, MAGASIN, OPTICIEN /AUDIO, DUREE TRAVAIL, SALAIRE ACTUEL AU TEMPS DE TRAVAIL, PRIME OBJ, SALAIRE A 39H)</label>
-      <input type="file" id="ea-fichier" accept=".xlsx,.xls" onchange="eaImporter(this)">
+      <input type="file" id="ea-fichier" accept=".xlsx,.xls" onchange="eaImporter(this, 'succursales')">
+      <label for="ea-fichier-fr" style="display:block;margin-top:14px;"><b>1 bis. Salaires des franchises de Vanessa</b> (second fichier, mêmes colonnes ; son import ne remplace pas le tableau des succursales)</label>
+      <input type="file" id="ea-fichier-fr" accept=".xlsx,.xls" onchange="eaImporter(this, 'franchises')">
       <label for="ea-fichier-obj" style="display:block;margin-top:14px;"><b>2. Nombre d'objectifs atteints par magasin</b> (Excel : une colonne code magasin, une colonne nombre d'objectifs — facultatif, sinon décompte automatique)</label>
       <input type="file" id="ea-fichier-obj" accept=".xlsx,.xls" onchange="eaImporterObjectifs(this)">
       <label for="ea-fichier-m27" style="display:block;margin-top:14px;"><b>2 bis. Objectifs annuels 2027 des magasins</b> (Excel : une colonne code magasin, une colonne objectif annuel de CA en € — nécessaire pour le prorata et les contrats, car Suivi Stats n'a pas encore de 2027)</label>
@@ -998,7 +1000,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.06-6'
+const APP_VERSION = '2026.12.06-7'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3651,7 +3653,7 @@ async function eaEtat() {
     const j = await eaApi('etat')
     const d = j.maj ? new Date(j.maj).toLocaleString('fr-FR') : null
     const d2 = j.majObjectifs ? new Date(j.majObjectifs).toLocaleString('fr-FR') : null
-    document.getElementById('ea-etat').textContent = (j.salaires ? j.salaires + ' salariés dans le tableau des salaires (importé le ' + d + ').' : 'Aucun tableau de salaires importé.')
+    document.getElementById('ea-etat').textContent = (j.salaires ? j.salaires + ' salariés dans les tableaux de salaires, dont ' + (j.salairesFranchises || 0) + ' des franchises' + (j.majFranchises ? ' (franchises importées le ' + new Date(j.majFranchises).toLocaleString('fr-FR') + ')' : '') + ' (dernier import le ' + d + ').' : 'Aucun tableau de salaires importé.')
       + ' ' + (j.objMagasins ? j.objMagasins + ' objectifs annuels 2027 de magasins (importés le ' + new Date(j.majObjMagasins).toLocaleString('fr-FR') + ').' : 'Aucun objectif annuel 2027 de magasin importé.') + ' ' + (j.objectifs ? j.objectifs + ' magasins dans le tableau des objectifs atteints (importé le ' + d2 + ').' : 'Pas de tableau d\'objectifs atteints : décompte automatique.')
   } catch (e) { showToast(e.message) }
 }
@@ -3663,7 +3665,7 @@ function eaXlsx() {
   })
 }
 const eaNorm = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
-async function eaImporter(input) {
+async function eaImporter(input, source) {
   const f = input.files && input.files[0]; if (!f) return
   try {
     const X = await eaXlsx()
@@ -3673,8 +3675,8 @@ async function eaImporter(input) {
     const lignes = rows.map(r => ({ matricule: g(r, 'matricule'), nom: g(r, 'nom'), prenom: g(r, 'prenom'), magasin: g(r, 'magasin'), poste: g(r, 'opticienaudio'),
       heures: g(r, 'dureetravail'), salaireTps: g(r, 'salaireactuelautempsdetravail'), primeObj: g(r, 'primeobj'), salaire39: g(r, 'salairea39h') })).filter(l => l.matricule)
     if (!lignes.length) throw new Error('Colonnes non reconnues (MATRICULE, SALAIRE A 39H…)')
-    const j = await eaApi('salaires-import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lignes }) })
-    showToast(j.nb + ' salariés importés'); eaEtat()
+    const j = await eaApi('salaires-import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lignes, source: source || 'succursales' }) })
+    showToast(j.nb + ' salariés importés' + (source === 'franchises' ? ' (franchises)' : ' (succursales)')); eaEtat()
   } catch (e) { showToast(e.message) } finally { input.value = '' }
 }
 async function eaImporterObjectifs(input) {
