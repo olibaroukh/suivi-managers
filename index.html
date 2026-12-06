@@ -998,7 +998,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.06-3'
+const APP_VERSION = '2026.12.06-4'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3968,7 +3968,7 @@ async function eaValider() {
 // L'AR valide aussi le SWOT et les règles du jeu : les deux PDF partent au magasin et à l'AR
 async function eaApres_validation() {
   const a = await eaEnvoyerDoc('swot', true), b = await eaEnvoyerDoc('regles', true)
-  showToast(a && b ? 'SWOT et règles du jeu envoyés au magasin et à l\'animateur réseau' : 'Équipe validée, mais l\'envoi du SWOT / des règles du jeu a échoué : utilise « Renvoyer »'); eaAfficherEquipe()
+  showToast(a && b ? 'SWOT envoyé par mail au magasin et à l\'AR, règles du jeu envoyées sur l\'écran du magasin' : 'Équipe validée, mais l\'envoi du SWOT ou des règles du jeu a échoué : utilise « Renvoyer »'); eaAfficherEquipe()
 }
 async function eaRouvrir() {
   if (!confirm('Rouvrir la validation ? Le manager pourra de nouveau modifier les objectifs et la signature de l\'AR sera à reposer.')) return
@@ -3982,17 +3982,17 @@ function eaMagLib(d) { const mag = (state.magasins || []).find(m => String(m.cod
 function eaCartesSwotRegles(d) {
   const esc = escapeHtmlClient, sw = d.swot || {}, valide = !!(d.validation && d.validation.valide), verrou = valide && d.vue !== 'ar'
   const env = t => { const e = (sw.envois || {})[t]; return e ? '<span style="font-size:12px;color:#16a34a;">✔ envoyé le ' + new Date(e.le).toLocaleDateString('fr-FR') + '</span>' : '' }
-  const btnEnvoi = t => valide ? '<button type="button" onclick="eaEnvoyerDoc(\'' + t + '\')">✉ ' + (((sw.envois || {})[t]) ? 'Renvoyer' : 'Envoyer') + ' au magasin et à l\'AR</button> ' + env(t) : '<span style="font-size:12px;opacity:.75;">Envoi automatique au magasin et à l\'AR quand l\'AR valide l\'équipe.</span>'
+  const btnEnvoi = t => valide ? '<button type="button" onclick="eaEnvoyerDoc(\'' + t + '\')">' + (t === 'regles' ? '📺 ' + (((sw.envois || {})[t]) ? 'Renvoyer' : 'Envoyer') + ' sur l\'écran du magasin' : '✉ ' + (((sw.envois || {})[t]) ? 'Renvoyer' : 'Envoyer') + ' au magasin et à l\'AR') + '</button> ' + env(t) : '<span style="font-size:12px;opacity:.75;">' + (t === 'regles' ? 'Envoi automatique sur l\'écran du magasin quand l\'AR valide l\'équipe.' : 'Envoi automatique au magasin et à l\'AR quand l\'AR valide l\'équipe.') + '</span>'
   let h = '<div style="margin:12px 0;padding:12px;border:1px solid #888;border-radius:8px;"><b>SWOT du magasin</b> <span style="font-size:12px;opacity:.8;">(une page, à valider avec l\'animateur réseau)</span>'
   EA_SWOT.forEach(([k, t, aide]) => {
     h += '<div style="margin-top:8px;"><label style="font-size:13px;"><b>' + t + '</b> — ' + aide + '</label><div class="ta-wrap"><textarea id="ea-sw-' + k + '" rows="3" maxlength="900" oninput="eaSwotLu()"' + (verrou ? ' disabled' : '') + '>' + esc(sw[k] || '') + '</textarea>' + (verrou ? '' : '<button type="button" class="mic-btn" onclick="toggleDictation(\'ea-sw-' + k + '\', this)">🎤</button>') + '</div></div>'
   })
   h += '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' + (verrou ? '<span style="font-size:12px;opacity:.75;">Équipe validée : seul l\'animateur réseau peut modifier.</span>' : '<button type="button" class="btn-primary" onclick="eaSauverSwot()">Enregistrer le SWOT</button>') + '<button type="button" onclick="eaVoirDoc(\'swot\')">📄 Voir le PDF</button>' + btnEnvoi('swot') + '</div></div>'
-  h += '<div style="margin:12px 0;padding:12px;border:1px solid #888;border-radius:8px;"><b>Règles du jeu du magasin</b> <span style="font-size:12px;opacity:.8;">(le cadre, PDF paysage, à construire avec l\'équipe)</span>'
+  h += '<div style="margin:12px 0;padding:12px;border:1px solid #888;border-radius:8px;"><b>Règles du jeu du magasin</b> <span style="font-size:12px;opacity:.8;">(le cadre, PDF paysage, affiché sur l\'écran du magasin ; export possible)</span>'
   EA_REGLES.forEach(([k, t, aide]) => {
     h += '<div style="margin-top:8px;"><label style="font-size:13px;"><b>' + t + '</b> — ' + aide + '</label><div class="ta-wrap"><textarea id="ea-rj-' + k + '" rows="3" maxlength="900" oninput="eaSwotLu()"' + (verrou ? ' disabled' : '') + '>' + esc(sw[k] || '') + '</textarea>' + (verrou ? '' : '<button type="button" class="mic-btn" onclick="toggleDictation(\'ea-rj-' + k + '\', this)">🎤</button>') + '</div></div>'
   })
-  h += '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' + (verrou ? '<span style="font-size:12px;opacity:.75;">Équipe validée : seul l\'animateur réseau peut modifier.</span>' : '<button type="button" class="btn-primary" onclick="eaSauverSwot()">Enregistrer les règles du jeu</button>') + '<button type="button" onclick="eaVoirDoc(\'regles\')">📄 Voir le PDF (paysage)</button>' + btnEnvoi('regles') + '</div></div>'
+  h += '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' + (verrou ? '<span style="font-size:12px;opacity:.75;">Équipe validée : seul l\'animateur réseau peut modifier.</span>' : '<button type="button" class="btn-primary" onclick="eaSauverSwot()">Enregistrer les règles du jeu</button>') + '<button type="button" onclick="eaVoirDoc(\'regles\')">📄 Voir / exporter le PDF (paysage)</button>' + btnEnvoi('regles') + '</div></div>'
   return h
 }
 function eaSwotLu() { const d = EA.equipe; if (!d) return; d.swot = d.swot || {}; EA_SWOT.forEach(([k]) => { const e = document.getElementById('ea-sw-' + k); if (e) d.swot[k] = e.value }); EA_REGLES.forEach(([k]) => { const e = document.getElementById('ea-rj-' + k); if (e) d.swot[k] = e.value }) }
@@ -4024,7 +4024,8 @@ function eaSwotPdf() {
   const d = EA.equipe, sw = d.swot || {}, { doc, W, H, mar, y: y0 } = eaDocBase('portrait', 'SWOT du magasin')
   const LW = W - 2 * mar; let y = y0 - 1
   doc.setFont('Montserrat', 'normal'); doc.setFontSize(9); doc.setTextColor(...GRIS)
-  doc.text(pdfSafe('Entretiens annuels - janvier 2027 - validé avec l\'animateur réseau le ' + new Date().toLocaleDateString('fr-FR')), mar, y); y += 6
+  const mgr = d.equipe.filter(p => p.manager).map(p => (p.prenom + ' ' + p.nom).trim()).join(' et ')
+  doc.text(pdfSafe('Date : ' + new Date().toLocaleDateString('fr-FR') + (mgr ? ' - Manager : ' + mgr : '')), mar, y); y += 6
   const g = 5, bw = (LW - g) / 2, bh = (H - y - 18 - g) / 2
   EA_SWOT.forEach(([k, t, aide], i) => {
     const x = mar + (i % 2) * (bw + g), yy = y + Math.floor(i / 2) * (bh + g)
@@ -4063,12 +4064,12 @@ function eaVoirDoc(type) {
 }
 async function eaEnvoyerDoc(type, silencieux) {
   const d = EA.equipe, nom = type === 'swot' ? 'le SWOT' : 'les règles du jeu'
-  if (!silencieux && !confirm('Envoyer ' + nom + ' au magasin et à l\'animateur réseau ?')) return
+  if (!silencieux && !confirm(type === 'swot' ? 'Envoyer le SWOT par mail au magasin et à l\'animateur réseau ?' : 'Envoyer les règles du jeu sur l\'écran du magasin ?')) return
   try {
     const doc = eaDocDe(type), pdfBase64 = arrayBufferToBase64(doc.output('arraybuffer'))
     const j = await eaApi('envoyer-document', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: d.code, type, filename: (type === 'swot' ? 'SWOT - ' : 'Règles du jeu 2027 - ') + eaMagLib(d) + '.pdf', pdfBase64 }) })
     d.swot = d.swot || {}; d.swot.envois = Object.assign(d.swot.envois || {}, { [type]: { le: new Date().toISOString(), a: j.envoyeA } })
-    if (!silencieux) { showToast(nom.charAt(0).toUpperCase() + nom.slice(1) + ' envoyé à ' + j.envoyeA.join(', ')); eaAfficherEquipe() }
+    if (!silencieux) { showToast(nom.charAt(0).toUpperCase() + nom.slice(1) + ' envoyé' + (type === 'swot' ? ' à ' : ' sur l\'') + j.envoyeA.join(', ')); eaAfficherEquipe() }
     return true
   } catch (e) { showToast(e.message); return false }
 }
