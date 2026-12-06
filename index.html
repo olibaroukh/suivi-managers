@@ -1000,7 +1000,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.06-7'
+const APP_VERSION = '2026.12.06-8'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -3917,7 +3917,7 @@ function eaConstruireContrat(p, d, sigs, maxLignes) {
   // signatures
   need(46); y += 2
   para('Fait à ' + magLib + ', en double exemplaire, le ' + new Date().toLocaleDateString('fr-FR') + '.', { size: 7.6, color: NOIR, after: 1.5 })
-  const cols = manager ? [['L\'AR', d.validation && d.validation.signatureAr], ['Le Manager', sigs.collab], ['Olivier BAROUKH', d.signatureOlivier || null]] : [['L\'AR', d.validation && d.validation.signatureAr], ['Le Collaborateur', sigs.collab], ['Le Manager', sigs.manager]]
+  const cols = manager ? [['L\'AR', d.validation && d.validation.signatureAr], ['Le Manager', sigs.collab], [d.signeParAr ? 'Olivier BAROUKH (signé par l\'AR)' : 'Olivier BAROUKH', d.signeParAr ? (d.validation && d.validation.signatureAr) : (d.signatureOlivier || null)]] : [['L\'AR', d.validation && d.validation.signatureAr], ['Le Collaborateur', sigs.collab], ['Le Manager', sigs.manager]]
   const cw = LW / 3
   cols.forEach(([lib, img], i) => {
     const x = mar + i * cw
