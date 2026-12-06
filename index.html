@@ -998,7 +998,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.06-5'
+const APP_VERSION = '2026.12.06-6'
 const SW_VERSION = '2026.12.04-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -4120,7 +4120,7 @@ function eaAfficherPersonne() {
       + '<input type="text" data-m="' + k + '" placeholder="Explication obligatoire" value="' + esc(mot[k] || '') + '" style="width:50%;display:' + (cor[k] != null ? '' : 'none') + ';"' + disObj + '><br>'
     h += '<div style="margin-top:10px;">' + champ('caPerso', 'CA personnel 2026', orig('caPerso')) + (p.manager ? champ('caMagasin', 'CA magasin 2026', orig('caMagasin')) : '') + '</div>'
     // Prime salaire expert : 500 € automatiques ; l'AR saisit le montant réellement dû (+100 € par an, max 1000 €), le contrat affiche ce montant + 100 €
-    if (vueAr && a && a.primeExpertAuto > 0) h += '<div style="margin-top:10px;">' + champ('primeExpert', 'Prime salaire expert à verser (€) — 500 € calculés automatiquement ; si la prime a déjà été touchée l\'an dernier, saisir le montant dû (ex. 600 €)', a.primeExpertAuto) + '<span style="font-size:12px;opacity:.85;">Sur le contrat signé, la prime affichée sera ce montant + 100 € (plafond 1000 €).</span></div>'
+    if (vueAr && a && a.primeExpertAuto > 0) h += '<div style="margin-top:10px;">' + champ('primeExpert', 'Prime salaire expert à verser (€) — 500 € calculés automatiquement ; si la prime a déjà été touchée l\'an dernier, saisir le montant dû (ex. 600 €)', a.primeExpertAuto) + '<span style="font-size:12px;opacity:.85;">Sur le contrat signé, la prime affichée est toujours ce montant + 100 € (plafond 1000 €).</span></div>'
     h += '<div style="margin-top:14px;padding:12px;border:2px solid #d03a2a;border-radius:8px;"><b>Augmentation 2027 : ' + ((a.fixe || a.primeObj) ? eaE(a.fixe + a.primeObj) + ' brut / mois, dont ' + eaE(a.fixe) + ' sur le salaire fixe (70 %) et ' + eaE(a.primeObj) + ' sur la prime d\'objectif (30 %)' : 'aucune augmentation du fixe ni de la prime d\'objectif') + '</b>'
       + (a.primeSupplementaire ? '<br>+ prime exceptionnelle : <b>' + eaE(a.primeSupplementaire) + '</b> (versée une fois)' : '') + (a.primeExpert ? '<br>+ prime salaire expert : <b>' + eaE(a.primeExpert) + '</b> (versée fin janvier 2027)' + (a.primeExpertContrat && a.primeExpertContrat !== a.primeExpert ? ' — affichée sur le contrat : <b>' + eaE(a.primeExpertContrat) + '</b>' : '') : '') + (a.primeManagerCA ? '<br>+ prime annuelle manager (1/1000 du CA encaissé, magasin à 100 % ou plus) : <b>' + eaE(a.primeManagerCA) + '</b>' : '')
     const mo = a.motifs || [], expl = []
