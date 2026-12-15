@@ -1004,8 +1004,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.15-5'
-const SW_VERSION = '2026.12.15-5'
+const APP_VERSION = '2026.12.15-6'
+const SW_VERSION = '2026.12.15-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -4214,6 +4214,7 @@ async function eaReglages() {
     const t = document.getElementById('ea-seuil-txt'); if (t) t.textContent = Number(r.seuilMoyenne).toLocaleString('fr-FR') + ' €'
     zone.innerHTML = '<label>Moyenne minimale des objectifs individuels 2027 d\'un magasin (€)</label> <input type="number" id="ea-rg-moy" min="0" step="1000" value="' + r.seuilMoyenne + '" style="width:120px;"><br>'
       + '<label>Seuil d\'absence : à partir de (jours sur l\'année), le montant de l\'augmentation est réduit du taux d\'absence</label> <input type="number" id="ea-rg-abs" min="0" step="1" value="' + r.seuilAbsenceJours + '" style="width:80px;"><br>'
+      + '<label>Alternant : nombre minimal de journées école sur l\'année (en dessous, c\'est une formation ponctuelle : pas de prorata de présence)</label> <input type="number" id="ea-rg-ecole" min="0" step="1" value="' + r.seuilEcoleJours + '" style="width:80px;"><br>'
       + '<label style="display:block;margin-top:6px;">Types d\'absence comptés dans le taux d\'absence (un par ligne, intitulés exacts des colonnes du « Rapport agenda validés »)</label>'
       + '<textarea id="ea-rg-types" rows="9" style="width:95%;">' + esc(r.typesAbsence.join('\n')) + '</textarea><br>'
       + '<button type="button" class="btn-primary" onclick="eaSauverReglages()">Enregistrer les réglages</button> <button type="button" onclick="eaReglagesDefaut()">Remettre les valeurs d\'origine</button>'
@@ -4227,13 +4228,13 @@ async function eaReglages() {
 async function eaSauverReglages() {
   const types = (document.getElementById('ea-rg-types').value || '').split('\n').map(x => x.trim()).filter(Boolean)
   try {
-    await eaApi('reglages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reglages: { seuilMoyenne: document.getElementById('ea-rg-moy').value, seuilAbsenceJours: document.getElementById('ea-rg-abs').value, typesAbsence: types } }) })
+    await eaApi('reglages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reglages: { seuilMoyenne: document.getElementById('ea-rg-moy').value, seuilAbsenceJours: document.getElementById('ea-rg-abs').value, seuilEcoleJours: document.getElementById('ea-rg-ecole').value, typesAbsence: types } }) })
     showToast('Réglages enregistrés — relance « Calculer les augmentations » pour les voir appliqués'); eaReglages()
   } catch (e) { showToast(e.message) }
 }
 function eaReglagesDefaut() {
   const d = EA.reglagesDefaut; if (!d) return
-  document.getElementById('ea-rg-moy').value = d.seuilMoyenne; document.getElementById('ea-rg-abs').value = d.seuilAbsenceJours; document.getElementById('ea-rg-types').value = d.typesAbsence.join('\n')
+  document.getElementById('ea-rg-moy').value = d.seuilMoyenne; document.getElementById('ea-rg-abs').value = d.seuilAbsenceJours; document.getElementById('ea-rg-ecole').value = d.seuilEcoleJours; document.getElementById('ea-rg-types').value = d.typesAbsence.join('\n')
 }
 // Cases « objectifs déjà proratisés dans Cosium » : propres à chaque magasin, valables pour le calcul de l'augmentation 2026 seulement
 function eaCartesOptions(d) {
