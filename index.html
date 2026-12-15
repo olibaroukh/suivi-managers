@@ -1002,8 +1002,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.15-2'
-const SW_VERSION = '2026.12.15-2'
+const APP_VERSION = '2026.12.15-3'
+const SW_VERSION = '2026.12.15-3'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -4334,6 +4334,8 @@ async function eaExporter() {
         'NOUVEAU SALAIRE POUR 39H': c.nouveauSalaire39, 'NOUVEAU SALAIRE AU TEMPS DE TRAVAIL': c.nouveauSalaireTpsTravail, 'NOUVELLE PRIME OBJ': c.nouvellePrimeObj,
         'TAUX DE PRESENCE (ECOLE)': l.agenda && l.agenda.tauxPresence != null ? l.agenda.tauxPresence : null, 'JOURS ABSENCE': l.agenda ? l.agenda.joursAbsence : null, 'ABSENCES RETENUES': l.agenda && l.agenda.absenceRetenue ? 'Oui' : null,
         'MONTANT AVANT PRORATA': c.prorataAugmentation && c.prorataAugmentation.coef < 1 ? c.prorataAugmentation.montantAvant : null, 'MONTANT FORCE (MOTIF)': c.forcage ? c.forcage.motif || 'Forcé' : null, 'MUTATION (MAGASIN : MOIS)': l.mutation ? l.mutation.map(m => m.code + ' : ' + m.mois).join(' ; ') : null,
+        'OBJECTIF CA INDIVIDUEL 2027 (BRUT)': l.saisieExport && l.saisieExport.objectif2027 != null ? l.saisieExport.objectif2027 : null, 'CA PERSONNEL 2026': l.resultats.caPerso == null ? null : Math.round(l.resultats.caPerso), 'OBJECTIF PERSONNEL 2026 (BRUT)': l.resultats.objectifPerso == null ? null : l.resultats.objectifPerso, 'OBJECTIF PERSONNEL 2026 (APRES PRORATA)': l.resultats.objectifProrata == null ? null : Math.round(l.resultats.objectifProrata), 'OBJECTIF PERSO ATTEINT': l.resultats.caPersoAtteint ? 'Oui' : 'Non',
+        'STATUT ENTRETIEN': l.saisieExport ? (l.saisieExport.absent ? 'Absent(e)' : l.saisieExport.statut === 'signe' ? 'Signé' : l.saisieExport.statut ? 'En cours' : 'Non commencé') : null, 'EQUIPE VALIDEE PAR L\'AR': l.saisieExport && l.saisieExport.valide ? 'Oui' : 'Non',
         'OBSERVATION': c.motifNonEligible || c.alertes.join(' | ') }
     })
     const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.json_to_sheet(lignes), 'Augmentations ' + (d.annee || ''))
