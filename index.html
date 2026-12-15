@@ -50,6 +50,8 @@
   header h1{ font-size:18px; margin:0; font-weight:700; }
   header .badge{ font-size:12px; opacity:.7; }
   main{ max-width:640px; margin:0 auto; padding:16px; }
+  /* Ordinateur : l'écran Entretien annuel (tableau récapitulatif, fiches) s'élargit ; le téléphone ne change pas */
+  @media (min-width:900px){ main:has(#screen-entretien-annuel.active){ max-width:min(1500px, 96vw); } }
   .screen{ display:none; position:relative; }
   .screen.active{ display:block; }
   /* Filigrane — écran de sélection magasin uniquement, comme sur Kaizen */
@@ -1002,8 +1004,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.15-3'
-const SW_VERSION = '2026.12.15-3'
+const APP_VERSION = '2026.12.15-4'
+const SW_VERSION = '2026.12.15-4'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
