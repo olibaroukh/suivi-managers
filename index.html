@@ -436,7 +436,9 @@ select,input,textarea,button{font-family:inherit}
       <button type="button" class="btn-primary" onclick="eaCalculer()">Calculer les augmentations</button>
       <div id="ea-resultat" style="margin-top:14px;"></div>
       <hr style="margin:22px 0;opacity:.3;">
-      <p style="margin:0 0 6px;"><b>5. Demandes de dérogation</b> (moyenne des objectifs inférieure à 275 000 €)</p>
+      <p style="margin:0 0 6px;"><b>4 bis. Réglages de l'entretien annuel</b> (modifiables à tout moment ; le calcul suivant les utilise tout de suite)</p>
+      <div id="ea-reglages" style="margin-bottom:14px;font-size:13px;"></div>
+      <p style="margin:0 0 6px;"><b>5. Demandes de dérogation</b> (moyenne des objectifs inférieure à <span id="ea-seuil-txt">275 000 €</span>)</p>
       <div id="ea-derogs" style="margin-bottom:14px;"></div>
       <p style="margin:0 0 6px;"><b>6. Ma signature</b> (appliquée automatiquement sur les contrats manager)</p>
       <div id="ea-sig-olivier-etat" style="font-size:13px;margin-bottom:6px;"></div>
@@ -1000,8 +1002,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.06-9'
-const SW_VERSION = '2026.12.04-6'
+const APP_VERSION = '2026.12.15-1'
+const SW_VERSION = '2026.12.15-1'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -3603,7 +3605,7 @@ function openEntretienAnnuel() {
   const ok = !!eaSessionOk()
   document.getElementById('ea-login').style.display = ok ? 'none' : ''
   document.getElementById('ea-corps').style.display = ok ? '' : 'none'
-  if (ok) { const adm = eaAdmin(); document.getElementById('ea-admin').style.display = adm ? '' : 'none'; if (adm) { eaEtat(); eaDerogs(); eaInitSigOlivier() } eaRemplirMagasins() }
+  if (ok) { const adm = eaAdmin(); document.getElementById('ea-admin').style.display = adm ? '' : 'none'; if (adm) { eaEtat(); eaReglages(); eaDerogs(); eaInitSigOlivier() } eaRemplirMagasins() }
 }
 async function eaLogin() {
   try {
@@ -3783,7 +3785,7 @@ function eaAfficherEquipe() {
   const esc = escapeHtmlClient, zone = document.getElementById('ea-equipe')
   const fait = d.equipe.filter(p => ['signe', 'absent'].includes(eaStatutDe(p))).length
   let h = '<p><b>' + fait + ' / ' + d.equipe.length + ' entretiens traités</b> (signés ou marqués absents)' + (d.enveloppe ? ' · enveloppe de l\'AR : ' + eaE(d.enveloppe.utilise) + ' / ' + eaE(d.enveloppe.plafond) + ' utilisés' : '') + '. Résultats cumulés à fin ' + esc(d.mois) + (d.projection ? ' (CA projeté à fin décembre)' : '') + '.</p>'
-  h += eaCartesSwotRegles(d)
+  h += eaCartesSwotRegles(d) + eaCartesOptions(d)
   d.equipe.forEach((p, i) => {
     const st = EA_STATUT[eaStatutDe(p)] || ['À faire', '#dc2626']
     h += '<div class="search-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;" onclick="eaOuvrirPersonne(' + i + ')"><div><b>' + esc(p.prenom + ' ' + p.nom) + '</b> — ' + esc(p.poste || '') + (p.nouveau ? ' <span style="opacity:.7;">(arrivé(e) après janvier 2026)</span>' : '') + (p.ajoute ? ' <span style="opacity:.7;">(ajouté(e) à la main)</span> <a href="#" onclick="event.stopPropagation(); eaRetirer(' + i + '); return false;" style="font-size:12px;">retirer</a>' : '') + '</div><span style="color:' + st[1] + ';white-space:nowrap;">● ' + st[0] + '</span></div>'
@@ -4082,7 +4084,7 @@ function eaOuvrirPersonne(i) {
 function eaLigneGrat(l) {
   const esc = escapeHtmlClient, c = l.ok ? '#16a34a' : '#dc2626'
   let reel = ''
-  if (l.unite === '€') reel = 'Réalisé : ' + eaE(l.reel) + ' pour un objectif de ' + eaE(l.objectif) + (l.objectifBrut != null && l.objectifBrut !== l.objectif ? ' (objectif ' + eaE(l.objectifBrut) + ' proratisé selon le CA du magasin)' : '')
+  if (l.unite === '€') reel = 'Réalisé : ' + eaE(l.reel) + ' pour un objectif de ' + eaE(l.objectif) + (l.objectifBrut != null && l.objectifBrut !== l.objectif ? ' (objectif ' + eaE(l.objectifBrut) + ' proratisé selon la taille du magasin et la présence)' : '')
   else if (l.unite === 'critères') reel = l.reel + ' critère(s) atteint(s) sur ' + l.sur + ' (3 requis : ' + l.objectif + ')'
   else reel = l.reel == null ? 'Note non disponible' : 'Note : ' + l.reel + ' / 100 (seuil ' + l.objectif + ')'
   if (l.unite === 'critères') reel = l.reel + ' atteint(s) sur ' + l.sur + ' — requis : ' + l.objectif
@@ -4138,6 +4140,8 @@ function eaAfficherPersonne() {
     }
     h += '<br><span style="font-size:12px;opacity:.8;">L\'intégralité de l\'augmentation n\'est effective que si le siège n\'a pas émis plus d\'un avertissement individuel sur la période. Le montant définitif sera confirmé en janvier 2027.</span></div>'
   }
+  eaMutInit(p)
+  if (!p.manuel && !p.nouveau) h += eaBlocsAugmentation(p, d, vueAr)
   if (vueAr && p.enveloppeMarges) {
     const mg = p.enveloppeMarges, ev = d.enveloppe || { utilise: 0, plafond: 260 }, cur = s.enveloppe || {}
     h += '<div style="margin-top:14px;padding:10px;border:1px dashed #888;border-radius:8px;font-size:13px;"><b>Enveloppe de l\'animateur réseau</b> — ' + eaE(ev.utilise) + ' déjà répartis sur ' + eaE(ev.plafond) + ' (reste ' + eaE(ev.plafond - ev.utilise) + ', tous magasins de l\'AR confondus)<br>'
@@ -4158,6 +4162,7 @@ function eaAfficherPersonne() {
     + (pret ? ' <button type="button" class="btn-primary" style="margin-top:18px;" onclick="eaEnvoyerContrat()">✉ ' + (s.envoyeLe ? 'Renvoyer' : 'Envoyer') + ' le contrat signé (magasin + AR)</button>' : '')
     + (s.envoyeLe ? '<p style="font-size:12px;color:#16a34a;">✔ Contrat envoyé le ' + new Date(s.envoyeLe).toLocaleString('fr-FR') + ' à ' + esc((s.envoyeA || []).join(', ')) + '</p>' : (pret ? '' : '<p style="font-size:12px;opacity:.8;">L\'envoi par mail est possible quand l\'équipe est validée par l\'AR et que le collaborateur et le manager ont signé.</p>'))
   document.getElementById('ea-personne').innerHTML = h
+  eaMutRender()
   document.getElementById('ea-absent').onchange = function () { document.getElementById('ea-contrat').style.opacity = this.checked ? .35 : 1 }
   document.getElementById('ea-contrat').style.opacity = s.absent ? .35 : 1
   for (const k of ['collab', 'manager']) { const cv = document.getElementById('ea-sig-' + k); if (cv && !verrou) eaPadSig(cv, k); else if (cv && EA.sig[k]) eaDessineSig(cv, EA.sig[k]) }
@@ -4194,6 +4199,124 @@ async function eaEnregistrer() {
   } catch (e) { showToast(e.message) }
 }
 
+// ---- 15/12/2026 : réglages d'Olivier, cases « déjà proratisés », mutation, forçage, cas particulier ----
+const EA_MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
+const eaMoisLib = m => EA_MOIS_COURTS[Number(String(m).slice(5, 7)) - 1] || m
+async function eaReglages() {
+  const zone = document.getElementById('ea-reglages'); if (!zone) return
+  try {
+    const j = await eaApi('reglages'), r = j.reglages, esc = escapeHtmlClient, ag = j.agenda
+    const t = document.getElementById('ea-seuil-txt'); if (t) t.textContent = Number(r.seuilMoyenne).toLocaleString('fr-FR') + ' €'
+    zone.innerHTML = '<label>Moyenne minimale des objectifs individuels 2027 d\'un magasin (€)</label> <input type="number" id="ea-rg-moy" min="0" step="1000" value="' + r.seuilMoyenne + '" style="width:120px;"><br>'
+      + '<label>Seuil d\'absence : à partir de (jours sur l\'année), le montant de l\'augmentation est réduit du taux d\'absence</label> <input type="number" id="ea-rg-abs" min="0" step="1" value="' + r.seuilAbsenceJours + '" style="width:80px;"><br>'
+      + '<label style="display:block;margin-top:6px;">Types d\'absence comptés dans le taux d\'absence (un par ligne, intitulés exacts des colonnes du « Rapport agenda validés »)</label>'
+      + '<textarea id="ea-rg-types" rows="9" style="width:95%;">' + esc(r.typesAbsence.join('\n')) + '</textarea><br>'
+      + '<button type="button" class="btn-primary" onclick="eaSauverReglages()">Enregistrer les réglages</button> <button type="button" onclick="eaReglagesDefaut()">Remettre les valeurs d\'origine</button>'
+      + '<p style="margin:8px 0 0;">Agenda RH ' + ag.annee + ' (taux de présence des alternants et taux d\'absence) : '
+      + (ag.mois.length ? 'importé pour <b>' + ag.mois.map(x => eaMoisLib(x.mois)).join(', ') + '</b>' : '<b>aucun mois importé</b>')
+      + (ag.manquants.length ? ' — <span style="color:#f59e0b;">manquant : ' + ag.manquants.map(eaMoisLib).join(', ') + '</span>' : ' — <span style="color:#16a34a;">année complète</span>')
+      + '.<br><span style="opacity:.8;">Un mois manquant se rajoute en réimportant son « Rapport agenda validés » dans bilan-passage (les jours par colonne sont conservés à chaque import). Les mois importés avant le 15/12 doivent être réimportés une fois.</span></p>'
+    EA.reglagesDefaut = j.defaut
+  } catch (e) { zone.textContent = e.message }
+}
+async function eaSauverReglages() {
+  const types = (document.getElementById('ea-rg-types').value || '').split('\n').map(x => x.trim()).filter(Boolean)
+  try {
+    await eaApi('reglages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reglages: { seuilMoyenne: document.getElementById('ea-rg-moy').value, seuilAbsenceJours: document.getElementById('ea-rg-abs').value, typesAbsence: types } }) })
+    showToast('Réglages enregistrés — relance « Calculer les augmentations » pour les voir appliqués'); eaReglages()
+  } catch (e) { showToast(e.message) }
+}
+function eaReglagesDefaut() {
+  const d = EA.reglagesDefaut; if (!d) return
+  document.getElementById('ea-rg-moy').value = d.seuilMoyenne; document.getElementById('ea-rg-abs').value = d.seuilAbsenceJours; document.getElementById('ea-rg-types').value = d.typesAbsence.join('\n')
+}
+// Cases « objectifs déjà proratisés dans Cosium » : propres à chaque magasin, valables pour le calcul de l'augmentation 2026 seulement
+function eaCartesOptions(d) {
+  const o = d.options || {}
+  return '<div style="margin:12px 0;padding:10px;border:1px solid #888;border-radius:8px;font-size:13px;"><b>Objectifs individuels 2026 déjà proratisés dans Cosium ?</b> <span style="opacity:.8;">(pour le calcul de l\'augmentation 2026 uniquement : les objectifs individuels 2027 ne sont jamais proratisés)</span>'
+    + '<label style="display:block;margin-top:6px;"><input type="checkbox" id="ea-opt-taille"' + (o.proratise_taille ? ' checked' : '') + ' onchange="eaSauverOptions()"> Objectifs individuels déjà proratisés à la taille du magasin (objectif du magasin inférieur à 1 000 000 €)</label>'
+    + '<label style="display:block;margin-top:4px;"><input type="checkbox" id="ea-opt-presence"' + (o.proratise_presence ? ' checked' : '') + ' onchange="eaSauverOptions()"> Objectifs des alternants déjà proratisés au temps de présence (journées école)</label></div>'
+}
+async function eaSauverOptions() {
+  try {
+    await eaApi('options-magasin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, proratiseTaille: document.getElementById('ea-opt-taille').checked, proratisePresence: document.getElementById('ea-opt-presence').checked }) })
+    showToast('Enregistré — augmentations recalculées'); await eaOuvrirEquipe()
+  } catch (e) { showToast(e.message) }
+}
+// Mutation en cours d'année : magasins et nombre de mois dans chacun (ajout possible de plusieurs lignes)
+function eaMutRender() {
+  const z = document.getElementById('ea-mut'); if (!z || !EA.mut) return
+  const m = EA.mut, esc = escapeHtmlClient
+  const mags = (state.magasins || []).slice().sort((a, b) => (a.libelle || '').localeCompare(b.libelle || '', 'fr'))
+  const opts = sel => '<option value="">Magasin…</option>' + mags.map(x => '<option value="' + esc(String(x.code)) + '"' + (String(x.code) === String(sel) ? ' selected' : '') + '>' + esc(x.libelle || x.code) + '</option>').join('')
+  let h = '<label><input type="checkbox" id="ea-mut-on"' + (m.actif ? ' checked' : '') + ' onchange="eaMutBascule(this.checked)"> <b>A changé de magasin dans l\'année</b></label>'
+  if (m.actif) {
+    h += '<div style="margin-top:8px;">' + m.lignes.map((l, i) => '<div style="display:flex;gap:6px;margin-bottom:6px;align-items:center;"><select onchange="eaMutChamp(' + i + ', \'code\', this.value)" style="flex:1;">' + opts(l.code) + '</select>'
+      + '<input type="number" min="0.5" max="12" step="0.5" value="' + (l.mois == null || l.mois === '' ? '' : l.mois) + '" placeholder="mois" oninput="eaMutChamp(' + i + ', \'mois\', this.value)" style="width:80px;"> mois <button type="button" onclick="eaMutRetirer(' + i + ')" title="Retirer cette ligne">✕</button></div>').join('') + '</div>'
+      + '<button type="button" onclick="eaMutAjouter()" title="Ajouter un magasin">＋</button> <button type="button" class="btn-primary" onclick="eaMutSauver()">Enregistrer</button>'
+      + '<p style="font-size:12px;opacity:.85;margin:6px 0 0;">Indique chaque magasin où la personne a travaillé en 2026 et le nombre de mois passés (le magasin actuel est complété automatiquement avec les mois restants). Le CA et l\'objectif du magasin sont pondérés par ces mois. À partir de 2027, ces informations seront reprises automatiquement de l\'historique RH.</p>'
+  }
+  z.innerHTML = h
+}
+function eaMutInit(p) {
+  const l = p.mutation ? p.mutation.map(x => ({ code: String(x.code), mois: x.mois })) : []
+  EA.mut = { actif: l.length > 0, lignes: l }
+}
+function eaMutBascule(on) {
+  const p = EA.equipe.equipe[EA.i]
+  if (on) { EA.mut.actif = true; if (!EA.mut.lignes.length) EA.mut.lignes = [{ code: '', mois: '' }, { code: String(EA.equipe.code), mois: '' }]; eaMutRender() }
+  else if (p.mutation) { EA.mut.lignes = []; eaMutSauver() }
+  else { EA.mut.actif = false; EA.mut.lignes = []; eaMutRender() }
+}
+function eaMutChamp(i, k, v) { if (EA.mut.lignes[i]) EA.mut.lignes[i][k] = k === 'mois' ? (v === '' ? '' : Number(v)) : v }
+function eaMutAjouter() { if (EA.mut.lignes.length < 8) { EA.mut.lignes.push({ code: '', mois: '' }); eaMutRender() } }
+function eaMutRetirer(i) { EA.mut.lignes.splice(i, 1); eaMutRender() }
+async function eaMutSauver() {
+  const p = EA.equipe.equipe[EA.i]
+  const lignes = EA.mut.lignes.filter(l => l.code && l.mois !== '' && l.mois != null)
+  if (EA.mut.actif && EA.mut.lignes.length && !lignes.length) { showToast('Choisis un magasin et indique le nombre de mois'); return }
+  if (lignes.reduce((t, l) => t + Number(l.mois), 0) > 12) { showToast('Le total dépasse 12 mois'); return }
+  try {
+    await eaApi('mutation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, matricule: p.matricule, lignes }) })
+    showToast(lignes.length ? 'Mutation enregistrée — augmentation recalculée' : 'Mutation retirée')
+    const i = EA.i; await eaOuvrirEquipe(); if (EA.equipe && EA.equipe.equipe[i]) { EA.i = i; eaAfficherPersonne() }
+  } catch (e) { showToast(e.message) }
+}
+// Prorata (alternants, absences), forçage d'Olivier, mutation et signalement d'un cas particulier, sous l'augmentation
+function eaBlocsAugmentation(p, d, vueAr) {
+  const esc = escapeHtmlClient, pr = p.prorata || {}, a = p.augmentation || {}, f = p.forcage, lg = []
+  if (pr.tauxPresence != null) lg.push('<b>Alternance (journées école) :</b> présence de ' + Math.round(pr.tauxPresence * 100) + ' % sur l\'année (' + pr.joursEcole + ' jours d\'école) : l\'objectif individuel et le montant de l\'augmentation sont proratisés.')
+  if (pr.absenceRetenue) lg.push('<b>Absences :</b> ' + pr.joursAbsence + ' jours d\'absence sur l\'année (à partir de ' + pr.seuilAbsenceJours + ' jours, le montant est réduit) : montant réduit de ' + (pr.tauxAbsence * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %.')
+  let h = ''
+  if (lg.length) h += '<div style="margin-top:10px;padding:10px;border:1px dashed #888;border-radius:8px;font-size:13px;">' + lg.join('<br>')
+    + (pr.coefAugmentation != null && pr.coefAugmentation < 1 && pr.montantAvant != null && !f ? '<br>Montant avant prorata : ' + eaE(pr.montantAvant) + ' → après prorata : <b>' + eaE(a.montant) + '</b>.' : '')
+    + (pr.moisCouverts ? '<br><span style="font-size:12px;opacity:.8;">Calculé sur ' + pr.moisCouverts + ' mois d\'agenda RH.</span>' : '') + '</div>'
+  if (f) h += '<div style="margin-top:10px;padding:10px;border:2px solid #f59e0b;border-radius:8px;font-size:13px;"><b>Montant fixé par Olivier</b>' + (f.actif ? '' : ' : ' + eaE(f.fixe) + ' sur le fixe + ' + eaE(f.prime) + ' sur la prime d\'objectif (hors enveloppe de l\'AR)' + (f.motif ? '<br>Motif : ' + esc(f.motif) : '') + (f.calculeAvant ? '<br><span style="opacity:.8;">Montant calculé avant forçage : ' + eaE(f.calculeAvant.montant) + '.</span>' : '')) + '</div>'
+  if (!p.manuel && !p.nouveau) h += '<div id="ea-mut" style="margin-top:12px;padding:10px;border:1px dashed #888;border-radius:8px;font-size:13px;"></div>'
+  h += '<details style="margin-top:12px;font-size:13px;"><summary style="cursor:pointer;">Un cas non prévu par les règles ? Le signaler à Olivier</summary><textarea id="ea-cp-texte" rows="3" style="width:95%;margin-top:6px;" placeholder="Explique la situation en quelques mots (poste changé, longue absence, erreur de données…)"></textarea><br><button type="button" onclick="eaSignaler()">Envoyer à Olivier</button></details>'
+  if (eaAdmin()) h += '<div style="margin-top:12px;padding:10px;border:1px solid #d03a2a;border-radius:8px;font-size:13px;"><b>Forcer l\'augmentation</b> — réservé à Olivier : montants fixés à la main, hors enveloppe de l\'AR, sans plafond ni prorata.<br>'
+    + '<label>Sur le fixe (€ / mois, au temps de travail)</label> <input type="number" step="0.01" min="0" id="ea-frc-fixe" value="' + (f && !f.actif ? f.fixe : '') + '" style="width:100px;"> &nbsp; <label>Sur la prime d\'objectif (€ / mois)</label> <input type="number" step="0.01" min="0" id="ea-frc-prime" value="' + (f && !f.actif ? f.prime : '') + '" style="width:100px;"><br>'
+    + '<input type="text" id="ea-frc-motif" placeholder="Motif (obligatoire)" value="' + esc(f && !f.actif ? f.motif || '' : '') + '" style="width:90%;margin-top:6px;"><br>'
+    + '<button type="button" class="btn-primary" onclick="eaForcer(false)">Forcer ce montant</button>' + (f ? ' <button type="button" onclick="eaForcer(true)">Retirer le forçage</button>' : '') + '</div>'
+  return h
+}
+async function eaForcer(supprimer) {
+  const p = EA.equipe.equipe[EA.i], v = id => (document.getElementById(id) || {}).value || ''
+  try {
+    await eaApi('forcage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(supprimer ? { matricule: p.matricule, supprimer: true } : { matricule: p.matricule, fixe: v('ea-frc-fixe'), prime: v('ea-frc-prime'), motif: v('ea-frc-motif') }) })
+    showToast(supprimer ? 'Forçage retiré' : 'Montant forcé enregistré')
+    const i = EA.i; await eaOuvrirEquipe(); if (EA.equipe && EA.equipe.equipe[i]) { EA.i = i; eaAfficherPersonne() }
+  } catch (e) { showToast(e.message) }
+}
+async function eaSignaler() {
+  const p = EA.equipe.equipe[EA.i], texte = (document.getElementById('ea-cp-texte') || {}).value || ''
+  if (!texte.trim()) { showToast('Explique le cas en quelques mots'); return }
+  try {
+    await eaApi('cas-particulier', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, matricule: p.matricule, nom: (p.prenom + ' ' + p.nom).trim(), texte }) })
+    showToast('Cas envoyé à Olivier'); document.getElementById('ea-cp-texte').value = ''
+  } catch (e) { showToast(e.message) }
+}
+
 async function eaExporter() {
   const d = EA.donnees; if (!d) return
   try {
@@ -4206,6 +4329,8 @@ async function eaExporter() {
         'AUGMENTATION SALAIRE POUR 39H': c.augFixe39, 'AUGMENTATION AU TEMPS DE TRAVAIL': c.augFixeTpsTravail, 'AUGMENTATION PRIME OBJECTIF': c.augPrime,
         'PRIME EXCEPTIONNELLE': c.primeSupplementaire, 'DONT SUR DEPASSEMENT SALAIRE': c.primeExcFixe, 'DONT SUR DEPASSEMENT PRIME OBJ': c.primeExcPrime, 'ENVELOPPE AR SUR LE FIXE': l.enveloppe ? l.enveloppe.fixe : null, 'ENVELOPPE AR SUR LA PRIME OBJ': l.enveloppe ? l.enveloppe.prime : null, 'PRIME SALAIRE EXPERT': c.primeExpert, 'PRIME EXPERT AU CONTRAT': c.primeExpertContrat || null, 'PRIME ANNUELLE MANAGER': c.primeManagerCA,
         'NOUVEAU SALAIRE POUR 39H': c.nouveauSalaire39, 'NOUVEAU SALAIRE AU TEMPS DE TRAVAIL': c.nouveauSalaireTpsTravail, 'NOUVELLE PRIME OBJ': c.nouvellePrimeObj,
+        'TAUX DE PRESENCE (ECOLE)': l.agenda && l.agenda.tauxPresence != null ? l.agenda.tauxPresence : null, 'JOURS ABSENCE': l.agenda ? l.agenda.joursAbsence : null, 'ABSENCES RETENUES': l.agenda && l.agenda.absenceRetenue ? 'Oui' : null,
+        'MONTANT AVANT PRORATA': c.prorataAugmentation && c.prorataAugmentation.coef < 1 ? c.prorataAugmentation.montantAvant : null, 'MONTANT FORCE (MOTIF)': c.forcage ? c.forcage.motif || 'Forcé' : null, 'MUTATION (MAGASIN : MOIS)': l.mutation ? l.mutation.map(m => m.code + ' : ' + m.mois).join(' ; ') : null,
         'OBSERVATION': c.motifNonEligible || c.alertes.join(' | ') }
     })
     const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.json_to_sheet(lignes), 'Augmentations ' + (d.annee || ''))
