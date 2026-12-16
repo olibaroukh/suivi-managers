@@ -1007,8 +1007,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.15-9'
-const SW_VERSION = '2026.12.15-9'
+const APP_VERSION = '2026.12.16-1'
+const SW_VERSION = '2026.12.16-1'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -3632,6 +3632,36 @@ function eaModeManager(poste) {
   const vu = document.getElementById('ea-vue'); if (vu) { vu.value = 'manager'; if (vu.parentNode) vu.parentNode.style.display = 'none' }
   eaOuvrirEquipe()
 }
+// Changement de poste (contrat 2027) ou de magasin en janvier 2027
+function eaBlocMouvement(p, d) {
+  const esc = escapeHtmlClient, mv = p.mouvement || {}, mags = (state.magasins || []).slice().sort((a, b) => (a.libelle || '').localeCompare(b.libelle || '', 'fr'))
+  const dis = ''
+  let h = '<div id="ea-mv" style="margin-top:14px;padding:10px;border:1px dashed #888;border-radius:8px;font-size:13px;"><b>Changement en janvier 2027</b>'
+  if (p.arriveDe) {
+    const m0 = mags.find(x => String(x.code).replace(/^0+/, '') === String(p.arriveDe).replace(/^0+/, ''))
+    h += '<p style="margin:6px 0;">↪ Arrive du magasin <b>' + esc((m0 && m0.libelle) || p.arriveDe) + '</b> (changement de magasin en janvier 2027). Ses résultats 2026 restent ceux de son ancien magasin.</p><button type="button" onclick="eaMouvement(true)">Annuler le changement de magasin</button>'
+  } else {
+    h += '<p style="font-size:12px;opacity:.85;margin:4px 0 8px;">À cocher seulement si le contrat 2027 n\'est pas celui du poste actuel, ou si la personne change de magasin : elle quitte alors cette liste et rejoint celle du nouveau magasin.</p>'
+    h += '<label><input type="checkbox" id="ea-mv-poste-on"' + (mv.contrat2027 ? ' checked' : '') + ' onchange="document.getElementById(\'ea-mv-poste-z\').style.display = this.checked ? \'\' : \'none\'"> <b>Change de poste</b></label>'
+    h += '<div id="ea-mv-poste-z" style="margin:6px 0 8px 22px;display:' + (mv.contrat2027 ? '' : 'none') + ';">Contrat 2027 à utiliser : <select id="ea-mv-contrat"><option value="collaborateur"' + (mv.contrat2027 === 'collaborateur' ? ' selected' : '') + '>Collaborateur</option><option value="manager"' + (mv.contrat2027 === 'manager' ? ' selected' : '') + '>Manager</option></select></div>'
+    h += '<label style="display:block;"><input type="checkbox" id="ea-mv-mag-on"' + (mv.nouveauCode ? ' checked' : '') + ' onchange="document.getElementById(\'ea-mv-mag-z\').style.display = this.checked ? \'\' : \'none\'"> <b>Change de magasin</b></label>'
+    h += '<div id="ea-mv-mag-z" style="margin:6px 0 8px 22px;display:' + (mv.nouveauCode ? '' : 'none') + ';">Nouveau magasin : <select id="ea-mv-mag"><option value="">Choisir…</option>' + mags.filter(x => String(x.code) !== String(d.code)).map(x => '<option value="' + esc(String(x.code)) + '"' + (String(x.code).replace(/^0+/, '') === String(mv.nouveauCode || '').replace(/^0+/, '') ? ' selected' : '') + '>' + esc(x.libelle || x.code) + '</option>').join('') + '</select></div>'
+    h += '<button type="button" class="btn-primary" onclick="eaMouvement(false)">Enregistrer</button>'
+  }
+  return h + '</div>'
+}
+async function eaMouvement(annuler) {
+  const p = EA.equipe.equipe[EA.i], code = EA.equipe.code, on = id => !!(document.getElementById(id) || {}).checked
+  const contrat = !annuler && on('ea-mv-poste-on') ? document.getElementById('ea-mv-contrat').value : ''
+  const nouveau = !annuler && on('ea-mv-mag-on') ? document.getElementById('ea-mv-mag').value : ''
+  if (!annuler && on('ea-mv-mag-on') && !nouveau) return showToast('Choisis le nouveau magasin')
+  if (nouveau && !confirm('Cette personne va quitter la liste de ce magasin pour celle du nouveau magasin, où son entretien sera fait. Confirmer ?')) return
+  try {
+    await eaApi('mouvement', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, matricule: p.matricule, contrat2027: contrat, nouveauCode: nouveau }) })
+    showToast(annuler ? 'Changement annulé' : 'Changement enregistré')
+    await eaOuvrirEquipe()
+  } catch (e) { showToast(e.message) }
+}
 async function eaLogin() {
   try {
     const res = await fetch(RELAY + '/ar-login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Store-Token': STORE_TOKEN },
@@ -3897,7 +3927,7 @@ function eaTableau(doc, x, y, larg, tete, lignes, halign) {
 function eaConstruireContrat(p, d, sigs, maxLignes) {
   const { jsPDF } = window.jspdf, doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true })
   setupMontserratFont(doc)
-  const W = 210, H = 297, mar = 12, LW = W - 2 * mar, manager = !!p.manager, s = p.saisie || {}, ch = s.champs || {}
+  const W = 210, H = 297, mar = 12, LW = W - 2 * mar, manager = !!(p.manager2027 != null ? p.manager2027 : p.manager), s = p.saisie || {}, ch = s.champs || {}
   const mag = (state.magasins || []).find(m => String(m.code) === String(d.code)), magLib = (mag && mag.libelle) || ''
   const S = x => pdfSafe(x)
   let y = pdfHeader(doc, W, mar, manager ? 'Contrat annuel Manager 2027' : 'Contrat annuel Collaborateur 2027', magLib, '') - 2
@@ -4133,7 +4163,7 @@ function eaAfficherPersonne() {
   const mag = (state.magasins || []).find(m => String(m.code) === String(d.code))
   const sec = t => '<h3 style="margin:22px 0 8px;border-bottom:1px solid #555;padding-bottom:4px;color:#fff;">' + t + '</h3>'
   const zt = (k, lib, v) => '<label style="font-size:13px;display:block;margin-top:8px;">§ ' + lib + '</label><div class="ta-wrap"><textarea id="ea-c-' + k + '" data-c="' + k + '" rows="2" style="width:98%;"' + dis + '>' + esc(v || '') + '</textarea>' + (dis ? '' : '<button type="button" class="mic-btn" onclick="toggleDictation(\'ea-c-' + k + '\', this)">🎤</button>') + '</div>'
-  let h = '<div style="color:#eee;"><h2 style="margin-bottom:2px;color:#fff;">' + esc(p.prenom + ' ' + p.nom) + '</h2><p style="margin:0;opacity:.8;">' + esc(p.poste || '') + ' — contrat annuel ' + (p.manager ? 'Manager' : 'Collaborateur') + ' 2027'
+  let h = '<div style="color:#eee;"><h2 style="margin-bottom:2px;color:#fff;">' + esc(p.prenom + ' ' + p.nom) + '</h2><p style="margin:0;opacity:.8;">' + esc(p.poste || '') + ' — contrat annuel ' + ((p.manager2027 != null ? p.manager2027 : p.manager) ? 'Manager' : 'Collaborateur') + ' 2027'
     + (valide ? ' · <span style="color:#16a34a;">équipe validée par l\'AR' + (vueAr ? '' : ' : objectif et résultats non modifiables') + '</span>' : '') + '</p>'
     + '<label style="display:block;margin:12px 0;padding:10px;border:1px solid #888;border-radius:8px;"><input type="checkbox" id="ea-absent"' + (s.absent ? ' checked' : '') + dis + '> <b>Absent(e) pendant la période des entretiens</b> (congés, arrêt…) — l\'entretien sera à faire à son retour. Cocher cette case permet de justifier que tout le monde a été traité.</label>'
     + '<div id="ea-contrat">'
@@ -4182,11 +4212,12 @@ function eaAfficherPersonne() {
       + (mg.motif ? '<br><span style="color:#f59e0b;">⚠ ' + esc(mg.motif) + '</span>' : '') + '<br><span style="font-size:12px;opacity:.8;">Au choix de l\'AR, dans la limite des plafonds (salaire expert, prime d\'objectif 300 €). Laisse vide pour retirer.</span>'
     h += '</div>'
   }
+  h += eaBlocMouvement(p, d)
   h += sec('6 / Objectif de CA individuel pour 2027') + '<p style="font-size:13px;">À fixer à la fin de l\'entretien, une fois le bilan et l\'augmentation discutés. Objectif brut en € (proratisé si le magasin a un objectif annuel inférieur à 1 100 000 €).</p>' + (d.magasin2027 && d.magasin2027.objectif != null ? '<p style="font-size:13px;">Objectif annuel 2027 du magasin : <b>' + Number(d.magasin2027.objectif).toLocaleString('fr-FR') + ' €</b>' + (d.magasin2027.facteur < 1 ? ' → les objectifs individuels seront proratisés à ' + Math.round(d.magasin2027.facteur * 1000) / 10 + ' % (objectif magasin / 1 100 000 €).' : ' (supérieur ou égal à 1 100 000 € : pas de prorata).') + '<span id="ea-obj-prorata"></span></p>' : '<p style="font-size:13px;color:#f59e0b;">Objectif annuel 2027 du magasin pas encore importé.</p>')
     + '<input type="number" data-k="obj27" value="' + (s.objectif2027 == null ? '' : s.objectif2027) + '" style="width:160px;"' + disObj + '> €'
 
   h += sec('7 / Signatures') + '<p style="font-size:13px;">Fait à ' + esc((mag && mag.libelle) || '') + ', en double exemplaire, le ' + new Date().toLocaleDateString('fr-FR') + '. « Lu et approuvé ».</p>'
-    + '<div style="display:flex;flex-wrap:wrap;gap:16px;">' + [['collab', p.manager ? 'Le Manager' : 'Le Collaborateur'], ...(p.manager ? [] : [['manager', 'Le Manager']])].map(([k, l]) => '<div><div style="font-size:13px;"><b>' + l + '</b></div><canvas id="ea-sig-' + k + '" width="300" height="120" style="background:#fff;border-radius:6px;touch-action:none;"></canvas><br><button type="button" onclick="eaEffacerSig(\'' + k + '\')"' + dis + '>Effacer</button></div>').join('')
+    + '<div style="display:flex;flex-wrap:wrap;gap:16px;">' + [['collab', (p.manager2027 != null ? p.manager2027 : p.manager) ? 'Le Manager' : 'Le Collaborateur'], ...((p.manager2027 != null ? p.manager2027 : p.manager) ? [] : [['manager', 'Le Manager']])].map(([k, l]) => '<div><div style="font-size:13px;"><b>' + l + '</b></div><canvas id="ea-sig-' + k + '" width="300" height="120" style="background:#fff;border-radius:6px;touch-action:none;"></canvas><br><button type="button" onclick="eaEffacerSig(\'' + k + '\')"' + dis + '>Effacer</button></div>').join('')
     + '<div><div style="font-size:13px;"><b>L\'AR</b></div>' + (d.validation && d.validation.signatureAr ? '<img src="' + d.validation.signatureAr + '" style="background:#fff;border-radius:6px;width:300px;height:120px;">' : '<p style="font-size:12px;opacity:.8;max-width:260px;">La signature de l\'animateur réseau est posée une seule fois, à sa validation de l\'équipe.</p>') + '</div></div></div>'
   const pret = s.statut === 'signe' && valide
   h += '</div><button type="button" class="btn-primary" style="margin-top:18px;"' + dis + ' onclick="eaEnregistrer()">Enregistrer</button>'
