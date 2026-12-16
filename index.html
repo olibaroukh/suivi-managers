@@ -429,7 +429,7 @@ select,input,textarea,button{font-family:inherit}
     <div id="ea-corps" style="display:none;">
       <div id="ea-admin">
       <p id="ea-etat" style="font-size:13px;opacity:.8;"></p>
-      <label for="ea-fichier"><b>1. Tableau des salaires</b> (Excel : MATRICULE, NOM, PRENOM, MAGASIN, OPTICIEN /AUDIO, DUREE TRAVAIL, SALAIRE ACTUEL AU TEMPS DE TRAVAIL, PRIME OBJ, SALAIRE A 39H)</label>
+      <label for="ea-fichier"><b>1. Tableau des salaires</b> (Excel : MATRICULE, NOM, PRENOM, MAGASIN, OPTICIEN /AUDIO, DUREE TRAVAIL, SALAIRE ACTUEL AU TEMPS DE TRAVAIL, PRIME OBJ, SALAIRE A 39H ; colonne J = total des jours d'absence 2026, colonne K = cumul des primes brutes)</label>
       <input type="file" id="ea-fichier" accept=".xlsx,.xls" onchange="eaImporter(this, 'succursales')">
       <label for="ea-fichier-fr" style="display:block;margin-top:14px;"><b>1 bis. Salaires des franchises de Vanessa</b> (second fichier, mêmes colonnes ; son import ne remplace pas le tableau des succursales)</label>
       <input type="file" id="ea-fichier-fr" accept=".xlsx,.xls" onchange="eaImporter(this, 'franchises')">
@@ -1007,8 +1007,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.15-8'
-const SW_VERSION = '2026.12.15-8'
+const APP_VERSION = '2026.12.15-9'
+const SW_VERSION = '2026.12.15-9'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -3700,8 +3700,13 @@ async function eaImporter(input, source) {
     const wb = X.read(await f.arrayBuffer(), { type: 'array' })
     const rows = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: null, raw: true })
     const g = (r, ...noms) => { const k = Object.keys(r).find(x => noms.includes(eaNorm(x))); return k === undefined ? null : r[k] }
+    // Colonne K = cumul des primes brutes, colonne J = total des jours d'absence 2026 : reconnues par leur titre, sinon par leur position
+    const cles = rows.length ? Object.keys(rows[0]) : []
+    const colK = cles.find(c => /cumul/.test(eaNorm(c)) && /prime/.test(eaNorm(c))) || cles[10] || null
+    const colJ = cles.find(c => /absence/.test(eaNorm(c)) && /total|2026|jour/.test(eaNorm(c))) || cles[9] || null
     const lignes = rows.map(r => ({ matricule: g(r, 'matricule'), nom: g(r, 'nom'), prenom: g(r, 'prenom'), magasin: g(r, 'magasin'), poste: g(r, 'opticienaudio'),
-      heures: g(r, 'dureetravail'), salaireTps: g(r, 'salaireactuelautempsdetravail'), primeObj: g(r, 'primeobj'), salaire39: g(r, 'salairea39h') })).filter(l => l.matricule)
+      heures: g(r, 'dureetravail'), salaireTps: g(r, 'salaireactuelautempsdetravail'), primeObj: g(r, 'primeobj'), salaire39: g(r, 'salairea39h'),
+      cumulPrimes: colK == null ? null : r[colK], joursAbsenceRh: colJ == null ? null : r[colJ] })).filter(l => l.matricule)
     if (!lignes.length) throw new Error('Colonnes non reconnues (MATRICULE, SALAIRE A 39H…)')
     const j = await eaApi('salaires-import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lignes, source: source || 'succursales' }) })
     showToast(j.nb + ' salariés importés' + (source === 'franchises' ? ' (franchises)' : ' (succursales)')); eaEtat()
@@ -4163,7 +4168,7 @@ function eaAfficherPersonne() {
     if (expl.length) h += '<br><span style="font-size:13px;">ℹ ' + expl.join(' ') + '</span>'
     if (vueAr && p.salaireAr) {
       const q = p.salaireAr
-      h += '<div style="margin-top:10px;padding:10px;border:1px dashed #888;border-radius:8px;font-size:13px;"><b>Réservé à l\'animateur réseau — salaire</b><br>Salaire actuel (équivalent 39 h) : ' + eaE(q.salaire39) + ' · prime d\'objectif actuelle : ' + eaE(q.primeObj) + '<br>Nouveau salaire (39 h) : <b>' + eaE(q.nouveauSalaire39) + '</b> · nouvelle prime d\'objectif : <b>' + eaE(q.nouvellePrimeObj) + '</b> · plafond du poste : ' + eaE(q.plafond) + (q.alertes.length ? '<br><span style="color:#f59e0b;">⚠ ' + esc(q.alertes.join(' · ')) + '</span>' : '') + '</div>'
+      h += '<div style="margin-top:10px;padding:10px;border:1px dashed #888;border-radius:8px;font-size:13px;"><b>Réservé à l\'animateur réseau — salaire</b><br>Salaire actuel (équivalent 39 h) : ' + eaE(q.salaire39) + ' · prime d\'objectif actuelle : ' + eaE(q.primeObj) + '' + (q.cumulPrimes != null ? '<br>Cumul des primes brutes : ' + eaE(q.cumulPrimes) : '') + (q.joursAbsenceRh != null ? '<br>Jours d\'absence 2026 (tableau des salaires) : ' + q.joursAbsenceRh : '') + '<br>Nouveau salaire (39 h) : <b>' + eaE(q.nouveauSalaire39) + '</b> · nouvelle prime d\'objectif : <b>' + eaE(q.nouvellePrimeObj) + '</b> · plafond du poste : ' + eaE(q.plafond) + (q.alertes.length ? '<br><span style="color:#f59e0b;">⚠ ' + esc(q.alertes.join(' · ')) + '</span>' : '') + '</div>'
     }
     h += '<br><span style="font-size:12px;opacity:.8;">L\'intégralité de l\'augmentation n\'est effective que si le siège n\'a pas émis plus d\'un avertissement individuel sur la période. Le montant définitif sera confirmé en janvier 2027.</span></div>'
   }
@@ -4354,7 +4359,7 @@ async function eaExporter() {
     const lignes = d.lignes.slice().sort((a, b) => (a.magasin || '').localeCompare(b.magasin || '', 'fr') || (a.nom || '').localeCompare(b.nom || '', 'fr')).map(l => {
       const c = l.calcul, s = l.salaire || {}
       return { 'MAGASIN': l.magasin, 'MATRICULE': l.matricule, 'NOM': l.nom, 'PRENOM': l.prenom, 'DATE ENTREE': l.entree, 'POSTE': l.poste, 'DUREE TRAVAIL': s.heures == null ? null : s.heures,
-        'SALAIRE ACTUEL AU TEMPS DE TRAVAIL': s.salaireTps == null ? null : s.salaireTps, 'PRIME OBJ': s.primeObj == null ? null : s.primeObj, 'SALAIRE A 39H': s.salaire39 == null ? null : s.salaire39,
+        'SALAIRE ACTUEL AU TEMPS DE TRAVAIL': s.salaireTps == null ? null : s.salaireTps, 'PRIME OBJ': s.primeObj == null ? null : s.primeObj, 'SALAIRE A 39H': s.salaire39 == null ? null : s.salaire39, 'CUMUL PRIMES BRUTES': s.cumulPrimes == null ? null : s.cumulPrimes, 'JOURS ABSENCE 2026 (TABLEAU DES SALAIRES)': s.joursAbsenceRh == null ? null : s.joursAbsenceRh,
         'CONTRAT': c.eligible ? 'Oui' : 'Non', 'CAS': c.cas, 'CRITERES STAT ATTEINTS': c.eligible ? l.resultats.statsOk + '/' + l.resultats.statsTotal : null, 'MONTANT AUGMENTATION': c.montant,
         'AUGMENTATION SALAIRE POUR 39H': c.augFixe39, 'AUGMENTATION AU TEMPS DE TRAVAIL': c.augFixeTpsTravail, 'AUGMENTATION PRIME OBJECTIF': c.augPrime,
         'PRIME EXCEPTIONNELLE': c.primeSupplementaire, 'DONT SUR DEPASSEMENT SALAIRE': c.primeExcFixe, 'DONT SUR DEPASSEMENT PRIME OBJ': c.primeExcPrime, 'ENVELOPPE AR SUR LE FIXE': l.enveloppe ? l.enveloppe.fixe : null, 'ENVELOPPE AR SUR LA PRIME OBJ': l.enveloppe ? l.enveloppe.prime : null, 'PRIME SALAIRE EXPERT': c.primeExpert, 'PRIME EXPERT AU CONTRAT': c.primeExpertContrat || null, 'PRIME ANNUELLE MANAGER': c.primeManagerCA,
