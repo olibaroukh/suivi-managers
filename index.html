@@ -1007,8 +1007,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.16-2'
-const SW_VERSION = '2026.12.16-2'
+const APP_VERSION = '2026.12.16-3'
+const SW_VERSION = '2026.12.16-3'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -4145,7 +4145,7 @@ function eaOuvrirPersonne(i) {
 function eaLigneGrat(l) {
   const esc = escapeHtmlClient, c = l.ok ? '#16a34a' : '#dc2626'
   let reel = ''
-  if (l.unite === '€') reel = 'Réalisé : ' + eaE(l.reel) + ' pour un objectif de ' + eaE(l.objectif) + (l.objectifBrut != null && l.objectifBrut !== l.objectif ? ' (objectif ' + eaE(l.objectifBrut) + ' proratisé selon la taille du magasin et la présence)' : '')
+  if (l.unite === '€') reel = 'Réalisé : ' + eaE(l.reel) + ' pour un objectif de ' + eaE(l.objectif) + (l.objectifBrut != null && l.objectifBrut !== l.objectif ? ' (objectif ' + eaE(l.objectifBrut) + ' × taille du magasin ' + Math.round((l.prorataTaille == null ? 1 : l.prorataTaille) * 100) + ' %' + (l.tailleDeja ? ' [case « déjà proratisé » cochée : non appliqué]' : '') + ' × présence ' + Math.round((l.prorataPresence == null ? 1 : l.prorataPresence) * 100) + ' %' + (l.presenceDeja ? ' [case « déjà proratisé » cochée : non appliqué]' : l.tauxPresence == null ? ' [pas alternant]' : '') + ')' : '')
   else if (l.unite === 'critères') reel = l.reel + ' critère(s) atteint(s) sur ' + l.sur + ' (3 requis : ' + l.objectif + ')'
   else reel = l.reel == null ? 'Note non disponible' : 'Note : ' + l.reel + ' / 100 (seuil ' + l.objectif + ')'
   if (l.unite === 'critères') reel = l.reel + ' atteint(s) sur ' + l.sur + ' — requis : ' + l.objectif
