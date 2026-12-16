@@ -414,6 +414,7 @@ select,input,textarea,button{font-family:inherit}
   <section class="screen" id="screen-entretien-annuel">
     <div class="top-nav"><button onclick="goTo('screen-menu')">← Retour</button></div>
     <h2>Entretien annuel — augmentations</h2>
+    <p id="ea-lien-ar" style="display:none;font-size:13px;margin:0 0 8px;"><a href="#" onclick="event.preventDefault(); EA.forceLogin = true; openEntretienAnnuel()">Animateur réseau / Olivier ? Se connecter avec Zimbra</a></p>
     <div id="ea-login">
       <p style="font-size:13px;margin:0 0 10px;padding:8px;border:1px dashed #888;border-radius:8px;"><b>Manager d'un magasin ?</b> Pas de compte Zimbra : ce poste doit être enregistré avec le code PIN du magasin. <button type="button" onclick="eaEnregistrerPoste()">Enregistrer ce poste (code PIN du magasin)</button></p>
       <p style="font-size:13px;margin:0 0 6px;opacity:.85;">Animateur réseau / Olivier : connexion Zimbra.</p>
@@ -1006,8 +1007,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.15-7'
-const SW_VERSION = '2026.12.15-7'
+const APP_VERSION = '2026.12.15-8'
+const SW_VERSION = '2026.12.15-8'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -3606,8 +3607,9 @@ function majBoutonEntretienAnnuel() {
 }
 function openEntretienAnnuel() {
   goTo('screen-entretien-annuel')
-  const ok = !!eaSessionOk(), poste = ok ? null : eaPoste()
+  const ok = !!eaSessionOk(), poste = ok || EA.forceLogin ? null : eaPoste()
   EA.manager = !ok && !!poste
+  { const l = document.getElementById('ea-lien-ar'); if (l && !EA.manager) l.style.display = 'none' }
   document.getElementById('ea-login').style.display = ok || poste ? 'none' : ''
   document.getElementById('ea-corps').style.display = ok || poste ? '' : 'none'
   if (EA.manager) { eaModeManager(poste); return }
@@ -3623,6 +3625,7 @@ function eaEnregistrerPoste() {
 }
 function eaModeManager(poste) {
   document.getElementById('ea-admin').style.display = 'none'
+  const lien = document.getElementById('ea-lien-ar'); if (lien) lien.style.display = ''
   const sel = document.getElementById('ea-mag')
   sel.innerHTML = '<option value="' + escapeHtmlClient(String(poste.code)) + '">' + escapeHtmlClient(poste.libelle || poste.code) + '</option>'
   sel.style.display = 'none'; if (sel.previousElementSibling) sel.previousElementSibling.textContent = 'Entretiens annuels — ' + (poste.libelle || poste.code) + ' (vue manager)'
@@ -3645,7 +3648,7 @@ async function eaApi(chemin, opts) {
   const res = await fetch(RELAY + '/entretien-annuel/' + chemin, Object.assign({}, opts || {}, { headers: h }))
   const j = await res.json().catch(() => ({}))
   if (res.status === 401 && EA.manager) throw new Error('Poste expiré ou code PIN changé : enregistre à nouveau ce poste avec le code PIN du magasin')
-  if (res.status === 401) { state.arSession = null; state.arName = null; eaOublier(); majBoutonEntretienAnnuel(); openEntretienAnnuel(); throw new Error('Session expirée, reconnecte-toi') }
+  if (res.status === 401) { EA.forceLogin = true; state.arSession = null; state.arName = null; eaOublier(); majBoutonEntretienAnnuel(); openEntretienAnnuel(); throw new Error('Session expirée, reconnecte-toi') }
   if (!res.ok || !j.ok) throw new Error(j.error || 'Erreur ' + res.status)
   return j
 }
