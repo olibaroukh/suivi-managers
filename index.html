@@ -1009,8 +1009,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.20-6'
-const SW_VERSION = '2026.12.20-6'
+const APP_VERSION = '2026.12.20-7'
+const SW_VERSION = '2026.12.20-7'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -5563,7 +5563,9 @@ if ('serviceWorker' in navigator) {
 // Principe : le texte source reste le FRANÇAIS dans le code. En français rien ne change.
 // Dans une autre langue, tout texte affiché qui correspond EXACTEMENT à une phrase du dictionnaire
 // est remplacé (écrans fixes, messages, listes) ; une phrase absente reste en français.
+// Les clés peuvent contenir {} (valeur calculée, laissée telle quelle) ou finir par « : » (détail laissé tel quel).
 // Pour traduire une phrase de plus : l'ajouter dans TR_UI (langue → texte français → traduction).
+// Bouton « Français » en bas à gauche : repasse l'écran en français pour la session (visite d'un magasin à l'étranger).
 // ============================================================================
 const TR_UI = {
  "EN": {
@@ -6152,10 +6154,24 @@ const TR_UI = {
  "HE": {}
 }
 const LANGUES_UI = ['FR', 'EN', 'ES', 'NL', 'HE']
-let langueUI = 'FR'
+const NOMS_LANGUES = { EN: 'English', ES: 'Español', NL: 'Nederlands', HE: 'עברית' }
+let langueUI = 'FR'          // langue réellement affichée
+let langueMagasin = 'FR'     // langue du magasin ouvert
+let _forcerFR = false
+try { _forcerFR = sessionStorage.getItem('oc_fr') === '1' } catch (e) {}
 const _trOriginaux = new Map()   // nœud texte / élément → texte français d'origine
 const _trAttrs = ['placeholder', 'title', 'aria-label']
-
+const _trGabarits = {}
+function _trGabaritsDe(L) {
+  if (_trGabarits[L]) return _trGabarits[L]
+  const d = TR_UI[L] || {}, g = []
+  Object.keys(d).forEach(k => {
+    if (!k.includes('{}')) return
+    const re = new RegExp('^' + k.split('{}').map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)') + '$', 's')
+    g.push({ re, to: d[k] })
+  })
+  return (_trGabarits[L] = g)
+}
 // Texte français → texte dans la langue courante (sans correspondance : le texte lui-même).
 function tr(fr) {
   if (langueUI === 'FR' || typeof fr !== 'string') return fr
@@ -6166,9 +6182,15 @@ function tr(fr) {
   if (r) return fr.replace(k, r)
   // Message du type « Suppression impossible : <détail> » : on traduit le début, le détail reste tel quel.
   if (k.includes(':')) { const i = k.indexOf(':'); const deb = k.slice(0, i + 1); if (d[deb]) return fr.replace(deb, d[deb]) }
+  // Phrase avec valeurs calculées (« Effectif {} pour {} théorique »).
+  const gs = _trGabaritsDe(langueUI)
+  for (let n = 0; n < gs.length; n++) {
+    const m = k.match(gs[n].re)
+    if (m) { let i = 0; return fr.replace(k, gs[n].to.replace(/\{\}/g, () => m[++i])) }
+  }
   // Phrase précédée d'un emoji / symbole (« 📈 Score santé… ») : on traduit la suite.
-  const m = k.match(/^([^A-Za-zÀ-ÿ0-9]+)(.+)$/)
-  if (m && d[m[2].trim()]) return fr.replace(m[2].trim(), d[m[2].trim()])
+  const m2 = k.match(/^([^A-Za-zÀ-ÿ0-9]+)(.+)$/)
+  if (m2) { const s2 = m2[2].trim(); if (d[s2]) return fr.replace(s2, d[s2]) }
   return fr
 }
 function _trNoeud(n) {
@@ -6181,7 +6203,7 @@ function _trNoeud(n) {
   }
   if (n.nodeType !== 1) return
   const tag = n.tagName
-  if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA' || tag === 'CODE') return
+  if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA' || tag === 'CODE' || n.id === 'oc-btn-langue') return
   _trAttrs.forEach(a => {
     const v = n.getAttribute && n.getAttribute(a)
     if (!v) return
@@ -6214,17 +6236,40 @@ function _trRestaurer() {
   })
   _trOriginaux.clear()
 }
-// Change la langue de l'interface. Langue inconnue ou sans dictionnaire : français.
-function setLang(l) {
-  const code = String(l || 'FR').toUpperCase().split('-')[0]
-  const n = (LANGUES_UI.includes(code) && TR_UI[code] && Object.keys(TR_UI[code]).length) ? code : 'FR'
+function _appliquerLangue(n) {
   _trRestaurer()
   langueUI = n
-  try { localStorage.setItem('sm_lang', n) } catch (e) {}
   document.documentElement.lang = n.toLowerCase()
   document.documentElement.dir = n === 'HE' ? 'rtl' : 'ltr'
   if (n !== 'FR') _trNoeud(document.body)
   _trActiverObservateur(n !== 'FR')
+}
+// Bouton « Français » / « langue du magasin » (visible seulement dans un magasin de langue étrangère).
+function _majBoutonLangue() {
+  let b = document.getElementById('oc-btn-langue')
+  if (langueMagasin === 'FR') { if (b) b.style.display = 'none'; return }
+  if (!b) {
+    b = document.createElement('button')
+    b.id = 'oc-btn-langue'; b.type = 'button'; b.setAttribute('translate', 'no')
+    b.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:99999;padding:8px 14px;border-radius:20px;border:1px solid #888;background:#1d1d1d;color:#fff;font-size:14px;cursor:pointer;opacity:.92'
+    b.onclick = basculerFrancais
+    document.body.appendChild(b)
+  }
+  b.style.display = ''
+  b.textContent = _forcerFR ? '🌐 ' + (NOMS_LANGUES[langueMagasin] || langueMagasin) : '🇫🇷 Français'
+}
+function basculerFrancais() {
+  _forcerFR = !_forcerFR
+  try { sessionStorage.setItem('oc_fr', _forcerFR ? '1' : '0') } catch (e) {}
+  _appliquerLangue(_forcerFR ? 'FR' : langueMagasin)
+  _majBoutonLangue()
+}
+// Change la langue de l'interface. Langue inconnue ou sans dictionnaire : français.
+function setLang(l) {
+  const code = String(l || 'FR').toUpperCase().split('-')[0]
+  langueMagasin = (LANGUES_UI.includes(code) && TR_UI[code] && Object.keys(TR_UI[code]).length) ? code : 'FR'
+  _appliquerLangue(_forcerFR ? 'FR' : langueMagasin)
+  _majBoutonLangue()
 }
 // Boîtes de dialogue natives (alert / confirm) : même dictionnaire.
 const _confirmNatif = window.confirm.bind(window), _alertNatif = window.alert.bind(window)
