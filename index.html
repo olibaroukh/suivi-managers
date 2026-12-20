@@ -1,8 +1,10 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" translate="no">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- 20/12 : l'appli se traduit elle-même (langue du magasin) ; Chrome ne doit pas la retraduire (noms de magasins compris) -->
+<meta name="google" content="notranslate">
 <title>Suivi Managers</title>
 <!-- Icône iPhone (18/09) — "Ajouter à l'écran d'accueil". Image fournie par
      Olivier, redimensionnée en 180x180 (taille standard iOS), embarquée en
@@ -1007,8 +1009,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.20-4'
-const SW_VERSION = '2026.12.20-4'
+const APP_VERSION = '2026.12.20-5'
+const SW_VERSION = '2026.12.20-5'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
