@@ -1009,7 +1009,7 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.20-9'
+const APP_VERSION = '2026.12.20-10'
 const SW_VERSION = '2026.12.20-8'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
@@ -5979,7 +5979,31 @@ const TR_UI = {
   ": calcul en direct avec les dernières données connues (dernier bilan de passage, dernier mois Kaizen clôturé, envoi PEDLV de la semaine, mois en cours pour les entretiens et lancements).": ": live calculation with the latest known data (last handover review, last closed Kaizen month, this week's PEDLV submission, current month for interviews and kick-offs).",
   ": uniquement les données du mois (bilan de passage du mois, envoi PEDLV du mois, audit Kaizen du mois…). Une dimension peut être neutralisée par Olivier si le magasin n'y est pour rien (par exemple animateur absent tout le mois). Ce score sert aux primes.": ": only the month's data (the month's handover review, PEDLV submission, Kaizen audit…). A dimension can be neutralised by Olivier if the store is not responsible (for example coach absent all month). This score is used for bonuses.",
   "Chaque dimension est notée de 0 à 100.": "Each dimension is scored from 0 to 100.",
-  "Le score est la moyenne de ces notes, pondérée par les poids ci-dessous, sur les dimensions comptées.": "The score is the average of these scores, weighted by the weights below, over the counted dimensions."
+  "Le score est la moyenne de ces notes, pondérée par les poids ci-dessous, sur les dimensions comptées.": "The score is the average of these scores, weighted by the weights below, over the counted dimensions.",
+  "Animateur :": "Animator:",
+  "Poste :": "Workstation:",
+  "Siège": "Head office",
+  "Poste non enregistré": "Workstation not registered",
+  "Poste enregistré pour ce magasin": "Workstation registered for this store",
+  "Enregistrer ce poste avec le code PIN du magasin": "Register this workstation with the store PIN code",
+  "Enregistrer ce poste": "Register this workstation",
+  "Saisissez le code du magasin et le code PIN reçu par mail sur la boîte du magasin. À faire une seule fois sur ce poste.": "Enter the store code and the PIN code received by email in the store mailbox. To be done only once on this workstation.",
+  "Code magasin (ex. 1001)": "Store code (e.g. 1001)",
+  "Code PIN": "PIN code",
+  "Plus tard": "Later",
+  "Animateur réseau ou Siège ? Connexion Zimbra": "Network animator or Head office? Zimbra login",
+  "Mot de passe Zimbra": "Zimbra password",
+  "Enregistrer ce poste à mon nom (90 jours)": "Register this workstation in my name (90 days)",
+  "Adresse et mot de passe Zimbra requis.": "Zimbra address and password required.",
+  "Connexion refusée.": "Login refused.",
+  "Enregistrement refusé.": "Registration refused.",
+  "Connexion impossible : vérifiez le réseau.": "Unable to connect: check the network.",
+  "Code magasin et code PIN à 6 chiffres requis.": "Store code and 6-digit PIN code required.",
+  "Manager d'un magasin ?": "Store manager?",
+  "Pas de compte Zimbra : ce poste doit être enregistré avec le code PIN du magasin.": "No Zimbra account: this workstation must be registered with the store PIN code.",
+  "Enregistrer ce poste (code PIN du magasin)": "Register this workstation (store PIN code)",
+  "🔓 Animateur : {}": "🔓 Animator: {}",
+  "🔒 Poste : {}": "🔒 Workstation: {}"
  },
  "ES": {
   "Choisir un magasin": "Elegir una tienda",
@@ -6392,7 +6416,31 @@ const TR_UI = {
   ": calcul en direct avec les dernières données connues (dernier bilan de passage, dernier mois Kaizen clôturé, envoi PEDLV de la semaine, mois en cours pour les entretiens et lancements).": ": cálculo en directo con los últimos datos conocidos (último balance de visita, último mes Kaizen cerrado, envío PEDLV de la semana, mes en curso para entrevistas y lanzamientos).",
   ": uniquement les données du mois (bilan de passage du mois, envoi PEDLV du mois, audit Kaizen du mois…). Une dimension peut être neutralisée par Olivier si le magasin n'y est pour rien (par exemple animateur absent tout le mois). Ce score sert aux primes.": ": solo los datos del mes (balance de visita del mes, envío PEDLV del mes, auditoría Kaizen del mes…). Olivier puede neutralizar una dimensión si la tienda no tiene culpa (por ejemplo animador ausente todo el mes). Esta puntuación se usa para las primas.",
   "Chaque dimension est notée de 0 à 100.": "Cada dimensión se puntúa de 0 a 100.",
-  "Le score est la moyenne de ces notes, pondérée par les poids ci-dessous, sur les dimensions comptées.": "La puntuación es la media de estas notas, ponderada por los pesos de abajo, sobre las dimensiones contadas."
+  "Le score est la moyenne de ces notes, pondérée par les poids ci-dessous, sur les dimensions comptées.": "La puntuación es la media de estas notas, ponderada por los pesos de abajo, sobre las dimensiones contadas.",
+  "Animateur :": "Animador:",
+  "Poste :": "Puesto:",
+  "Siège": "Sede central",
+  "Poste non enregistré": "Puesto no registrado",
+  "Poste enregistré pour ce magasin": "Puesto registrado para esta tienda",
+  "Enregistrer ce poste avec le code PIN du magasin": "Registrar este puesto con el código PIN de la tienda",
+  "Enregistrer ce poste": "Registrar este puesto",
+  "Saisissez le code du magasin et le code PIN reçu par mail sur la boîte du magasin. À faire une seule fois sur ce poste.": "Introduce el código de la tienda y el código PIN recibido por correo en el buzón de la tienda. Solo hay que hacerlo una vez en este puesto.",
+  "Code magasin (ex. 1001)": "Código de tienda (p. ej. 1001)",
+  "Code PIN": "Código PIN",
+  "Plus tard": "Más tarde",
+  "Animateur réseau ou Siège ? Connexion Zimbra": "¿Animador de red o Sede? Conexión Zimbra",
+  "Mot de passe Zimbra": "Contraseña de Zimbra",
+  "Enregistrer ce poste à mon nom (90 jours)": "Registrar este puesto a mi nombre (90 días)",
+  "Adresse et mot de passe Zimbra requis.": "Se requieren la dirección y la contraseña de Zimbra.",
+  "Connexion refusée.": "Conexión rechazada.",
+  "Enregistrement refusé.": "Registro rechazado.",
+  "Connexion impossible : vérifiez le réseau.": "No se puede conectar: comprueba la red.",
+  "Code magasin et code PIN à 6 chiffres requis.": "Se requieren el código de tienda y el código PIN de 6 dígitos.",
+  "Manager d'un magasin ?": "¿Gerente de una tienda?",
+  "Pas de compte Zimbra : ce poste doit être enregistré avec le code PIN du magasin.": "Sin cuenta Zimbra: este puesto debe registrarse con el código PIN de la tienda.",
+  "Enregistrer ce poste (code PIN du magasin)": "Registrar este puesto (código PIN de la tienda)",
+  "🔓 Animateur : {}": "🔓 Animador: {}",
+  "🔒 Poste : {}": "🔒 Puesto: {}"
  },
  "NL": {
   "Choisir un magasin": "Kies een winkel",
@@ -6846,7 +6894,31 @@ const TR_UI = {
   ": calcul en direct avec les dernières données connues (dernier bilan de passage, dernier mois Kaizen clôturé, envoi PEDLV de la semaine, mois en cours pour les entretiens et lancements).": ": חישוב בזמן אמת עם הנתונים הידועים האחרונים (סיכום הביקור האחרון, חודש ה-Kaizen האחרון שנסגר, שליחת ה-PEDLV של השבוע, החודש הנוכחי לשיחות ולפתיחות יום).",
   ": uniquement les données du mois (bilan de passage du mois, envoi PEDLV du mois, audit Kaizen du mois…). Une dimension peut être neutralisée par Olivier si le magasin n'y est pour rien (par exemple animateur absent tout le mois). Ce score sert aux primes.": ": רק נתוני החודש (סיכום הביקור של החודש, שליחת ה-PEDLV, ביקורת ה-Kaizen…). Olivier יכול לנטרל ממד אם החנות אינה אחראית לכך (למשל מנחה נעדר כל החודש). הציון הזה משמש לבונוסים.",
   "Chaque dimension est notée de 0 à 100.": "כל ממד מקבל ציון מ-0 עד 100.",
-  "Le score est la moyenne de ces notes, pondérée par les poids ci-dessous, sur les dimensions comptées.": "הציון הוא ממוצע הציונים האלה, משוקלל לפי המשקלים שלמטה, על הממדים הנספרים."
+  "Le score est la moyenne de ces notes, pondérée par les poids ci-dessous, sur les dimensions comptées.": "הציון הוא ממוצע הציונים האלה, משוקלל לפי המשקלים שלמטה, על הממדים הנספרים.",
+  "Animateur :": "מנחה:",
+  "Poste :": "עמדה:",
+  "Siège": "המטה",
+  "Poste non enregistré": "העמדה לא רשומה",
+  "Poste enregistré pour ce magasin": "העמדה רשומה לחנות זו",
+  "Enregistrer ce poste avec le code PIN du magasin": "רישום העמדה עם קוד ה-PIN של החנות",
+  "Enregistrer ce poste": "רישום העמדה",
+  "Saisissez le code du magasin et le code PIN reçu par mail sur la boîte du magasin. À faire une seule fois sur ce poste.": "הזינו את קוד החנות ואת קוד ה-PIN שהתקבל בדוא״ל בתיבת החנות. יש לעשות זאת פעם אחת בלבד בעמדה זו.",
+  "Code magasin (ex. 1001)": "קוד חנות (למשל 1001)",
+  "Code PIN": "קוד PIN",
+  "Plus tard": "מאוחר יותר",
+  "Animateur réseau ou Siège ? Connexion Zimbra": "מנחה רשת או המטה? התחברות Zimbra",
+  "Mot de passe Zimbra": "סיסמת Zimbra",
+  "Enregistrer ce poste à mon nom (90 jours)": "רישום העמדה על שמי (90 יום)",
+  "Adresse et mot de passe Zimbra requis.": "נדרשים כתובת וסיסמת Zimbra.",
+  "Connexion refusée.": "ההתחברות נדחתה.",
+  "Enregistrement refusé.": "הרישום נדחה.",
+  "Connexion impossible : vérifiez le réseau.": "לא ניתן להתחבר: בדקו את הרשת.",
+  "Code magasin et code PIN à 6 chiffres requis.": "נדרשים קוד חנות וקוד PIN בן 6 ספרות.",
+  "Manager d'un magasin ?": "מנהל חנות?",
+  "Pas de compte Zimbra : ce poste doit être enregistré avec le code PIN du magasin.": "אין חשבון Zimbra: יש לרשום עמדה זו עם קוד ה-PIN של החנות.",
+  "Enregistrer ce poste (code PIN du magasin)": "רישום העמדה (קוד PIN של החנות)",
+  "🔓 Animateur : {}": "🔓 מנחה: {}",
+  "🔒 Poste : {}": "🔒 עמדה: {}"
  }
 }
 const LANGUES_UI = ['FR', 'EN', 'ES', 'NL', 'HE']
