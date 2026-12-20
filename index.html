@@ -1009,8 +1009,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.20-5'
-const SW_VERSION = '2026.12.20-5'
+const APP_VERSION = '2026.12.20-6'
+const SW_VERSION = '2026.12.20-6'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -5604,7 +5604,7 @@ const TR_UI = {
   "Code site incorrect — réessaie.": "Wrong site code — try again.",
   "Aucun collaborateur trouvé — la liste dépend de l'import RH mensuel.": "No employee found — the list depends on the monthly HR import.",
   "Connexion refusée": "Login refused",
-  "Impossible de charger le référentiel magasins": "Unable to load the store reference list",
+  "Impossible de charger le référentiel magasins": "Unable to load the store list",
   "Le contenu des trames est pour l’instant en français.": "The meeting templates are in French for now.",
   "Semaine :": "Week:",
   "· Mois en cours :": "· Current month:",
@@ -5786,7 +5786,56 @@ const TR_UI = {
   "Ajouter le sujet": "Add the topic",
   "Annuler la modification": "Cancel the change",
   "Sujets à venir": "Upcoming topics",
-  "Rechercher un magasin...": "Search for a store..."
+  "Rechercher un magasin...": "Search for a store...",
+  "Merci de renseigner ton prénom et la date": "Please enter your first name and the date",
+  "Échec de l'envoi — vérifie ta connexion": "Sending failed — check your connection",
+  "Échec de l'envoi :": "Sending failed:",
+  "Signe d'abord dans le cadre": "Sign in the box first",
+  "Ajouté(e) à l'équipe": "Added to the team",
+  "Suppression impossible :": "Could not delete:",
+  "Suivi soldé": "Follow-up closed",
+  "Dictée vocale non supportée sur ce navigateur": "Voice dictation is not supported on this browser",
+  "Impossible de régénérer le PDF :": "Unable to regenerate the PDF:",
+  "Impossible de régénérer le PDF": "Unable to regenerate the PDF",
+  "Impossible de générer l'aperçu PDF": "Unable to generate the PDF preview",
+  "Entretien introuvable": "Interview not found",
+  "Lancement introuvable": "Kick-off not found",
+  "Merci d'indiquer l'échéance de l'objectif": "Please give the objective deadline",
+  "Merci de fixer la date de la prochaine écoute": "Please set the date of the next listening",
+  "4 nouveaux objectifs maximum": "4 new objectives maximum",
+  "Chaque nouvel objectif doit avoir une échéance": "Each new objective needs a deadline",
+  "Chaque objectif doit avoir une échéance": "Each objective needs a deadline",
+  "Merci de fixer la date du prochain point": "Please set the date of the next check-in",
+  "Chaque étape du plan doit avoir une échéance": "Each step of the plan needs a deadline",
+  "Merci de renseigner prénom, poste et date": "Please enter first name, position and date",
+  "Ouvre l'application depuis la page d'accueil pour enregistrer le poste": "Open the app from the home page to register this workstation",
+  "Signature enregistrée": "Signature saved",
+  "Annulé": "Cancelled",
+  "Enregistré": "Saved",
+  "Session expirée, reconnecte-toi": "Session expired, please log in again",
+  "Impossible de charger l'historique": "Unable to load the history",
+  "Magasin du brouillon introuvable": "The draft's store was not found",
+  "Reprise impossible — le brouillon est conservé": "Cannot resume — the draft is kept",
+  "Reprise impossible :": "Cannot resume:",
+  "Précise l'intitulé de la réunion": "Please give the meeting title",
+  "Sujets imposés pas encore chargés pour ce mois — patiente un instant": "Mandatory topics not loaded yet for this month — please wait a moment",
+  "Chaque point doit avoir un sujet": "Each point needs a topic",
+  "Ajoute au moins un point à la réunion": "Add at least one point to the meeting",
+  "Coche au moins une personne présente": "Tick at least one person present",
+  "Plus aucun présent": "No one left present",
+  "Rien à enregistrer sur cet écran": "Nothing to save on this screen",
+  "Brouillon enregistré — à reprendre depuis le menu du magasin": "Draft saved — resume it from the store menu",
+  "Brouillon non enregistré :": "Draft not saved:",
+  "Impossible de charger les sujets :": "Unable to load the topics:",
+  "Le sujet est obligatoire": "The topic is required",
+  "Enregistrement impossible :": "Could not save:",
+  "Supprimer définitivement ce brouillon ?": "Permanently delete this draft?",
+  "Déconnecter ce poste de votre compte animateur ?": "Disconnect this workstation from your animator account?",
+  "Changer le magasin de ce poste ?": "Change the store for this workstation?",
+  "Absent": "Absent",
+  "Signer": "Sign",
+  "Brouillon": "Draft",
+  "Brouillons": "Drafts"
  },
  "ES": {
   "Choisir un magasin": "Elegir una tienda",
@@ -5825,8 +5874,8 @@ const TR_UI = {
   "Aucun résultat": "Ningún resultado",
   "Code site incorrect — réessaie.": "Código de tienda incorrecto — inténtalo de nuevo.",
   "Aucun collaborateur trouvé — la liste dépend de l'import RH mensuel.": "No se ha encontrado ningún colaborador — la lista depende de la importación mensual de RR. HH.",
-  "Connexion refusée": "Inicio de sesión rechazado",
-  "Impossible de charger le référentiel magasins": "No se puede cargar el referencial de tiendas",
+  "Connexion refusée": "Conexión rechazada",
+  "Impossible de charger le référentiel magasins": "No se puede cargar la lista de tiendas",
   "Le contenu des trames est pour l’instant en français.": "Por ahora, el contenido de las plantillas está en francés.",
   "Semaine :": "Semana:",
   "· Mois en cours :": "· Mes en curso:",
@@ -6008,7 +6057,56 @@ const TR_UI = {
   "Ajouter le sujet": "Añadir el tema",
   "Annuler la modification": "Cancelar la modificación",
   "Sujets à venir": "Temas próximos",
-  "Rechercher un magasin...": "Buscar una tienda..."
+  "Rechercher un magasin...": "Buscar una tienda...",
+  "Merci de renseigner ton prénom et la date": "Introduce tu nombre y la fecha",
+  "Échec de l'envoi — vérifie ta connexion": "Error al enviar — comprueba tu conexión",
+  "Échec de l'envoi :": "Error al enviar:",
+  "Signe d'abord dans le cadre": "Firma primero en el recuadro",
+  "Ajouté(e) à l'équipe": "Añadido/a al equipo",
+  "Suppression impossible :": "No se puede eliminar:",
+  "Suivi soldé": "Seguimiento cerrado",
+  "Dictée vocale non supportée sur ce navigateur": "El dictado por voz no es compatible con este navegador",
+  "Impossible de régénérer le PDF :": "No se puede regenerar el PDF:",
+  "Impossible de régénérer le PDF": "No se puede regenerar el PDF",
+  "Impossible de générer l'aperçu PDF": "No se puede generar la vista previa del PDF",
+  "Entretien introuvable": "Entrevista no encontrada",
+  "Lancement introuvable": "Arranque no encontrado",
+  "Merci d'indiquer l'échéance de l'objectif": "Indica la fecha límite del objetivo",
+  "Merci de fixer la date de la prochaine écoute": "Fija la fecha de la próxima escucha",
+  "4 nouveaux objectifs maximum": "4 nuevos objetivos como máximo",
+  "Chaque nouvel objectif doit avoir une échéance": "Cada nuevo objetivo debe tener una fecha límite",
+  "Chaque objectif doit avoir une échéance": "Cada objetivo debe tener una fecha límite",
+  "Merci de fixer la date du prochain point": "Fija la fecha del próximo seguimiento",
+  "Chaque étape du plan doit avoir une échéance": "Cada etapa del plan debe tener una fecha límite",
+  "Merci de renseigner prénom, poste et date": "Introduce nombre, puesto y fecha",
+  "Ouvre l'application depuis la page d'accueil pour enregistrer le poste": "Abre la aplicación desde la página de inicio para registrar el puesto",
+  "Signature enregistrée": "Firma guardada",
+  "Annulé": "Cancelado",
+  "Enregistré": "Guardado",
+  "Session expirée, reconnecte-toi": "Sesión caducada, vuelve a iniciar sesión",
+  "Impossible de charger l'historique": "No se puede cargar el historial",
+  "Magasin du brouillon introuvable": "No se encuentra la tienda del borrador",
+  "Reprise impossible — le brouillon est conservé": "No se puede retomar — el borrador se conserva",
+  "Reprise impossible :": "No se puede retomar:",
+  "Précise l'intitulé de la réunion": "Indica el título de la reunión",
+  "Sujets imposés pas encore chargés pour ce mois — patiente un instant": "Los temas obligatorios de este mes aún no se han cargado — espera un momento",
+  "Chaque point doit avoir un sujet": "Cada punto debe tener un tema",
+  "Ajoute au moins un point à la réunion": "Añade al menos un punto a la reunión",
+  "Coche au moins une personne présente": "Marca al menos una persona presente",
+  "Plus aucun présent": "Ya no queda nadie presente",
+  "Rien à enregistrer sur cet écran": "Nada que guardar en esta pantalla",
+  "Brouillon enregistré — à reprendre depuis le menu du magasin": "Borrador guardado — retómalo desde el menú de la tienda",
+  "Brouillon non enregistré :": "Borrador no guardado:",
+  "Impossible de charger les sujets :": "No se pueden cargar los temas:",
+  "Le sujet est obligatoire": "El tema es obligatorio",
+  "Enregistrement impossible :": "No se puede guardar:",
+  "Supprimer définitivement ce brouillon ?": "¿Eliminar definitivamente este borrador?",
+  "Déconnecter ce poste de votre compte animateur ?": "¿Desconectar este puesto de tu cuenta de animador?",
+  "Changer le magasin de ce poste ?": "¿Cambiar la tienda de este puesto?",
+  "Absent": "Ausente",
+  "Signer": "Firmar",
+  "Brouillon": "Borrador",
+  "Brouillons": "Borradores"
  },
  "NL": {
   "Choisir un magasin": "Kies een winkel",
@@ -6066,6 +6164,8 @@ function tr(fr) {
   const k = fr.trim()
   const r = d[k]
   if (r) return fr.replace(k, r)
+  // Message du type « Suppression impossible : <détail> » : on traduit le début, le détail reste tel quel.
+  if (k.includes(':')) { const i = k.indexOf(':'); const deb = k.slice(0, i + 1); if (d[deb]) return fr.replace(deb, d[deb]) }
   // Phrase précédée d'un emoji / symbole (« 📈 Score santé… ») : on traduit la suite.
   const m = k.match(/^([^A-Za-zÀ-ÿ0-9]+)(.+)$/)
   if (m && d[m[2].trim()]) return fr.replace(m[2].trim(), d[m[2].trim()])
@@ -6126,6 +6226,10 @@ function setLang(l) {
   if (n !== 'FR') _trNoeud(document.body)
   _trActiverObservateur(n !== 'FR')
 }
+// Boîtes de dialogue natives (alert / confirm) : même dictionnaire.
+const _confirmNatif = window.confirm.bind(window), _alertNatif = window.alert.bind(window)
+window.confirm = m => _confirmNatif(tr(m))
+window.alert = m => _alertNatif(tr(m))
 // Devise du magasin (colonne « devise » du référentiel) — symbole pour les montants des écrans et PDF.
 // ₪ n'existe pas dans la police PDF embarquée : « ILS » en toutes lettres.
 const DEVISE_SYMBOLES = { EUR: '€', GBP: '£', CHF: 'CHF', CAD: '$', ILS: 'ILS' }
