@@ -1007,8 +1007,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.20-1'
-const SW_VERSION = '2026.12.20-1'
+const APP_VERSION = '2026.12.20-2'
+const SW_VERSION = '2026.12.20-2'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -5601,7 +5601,32 @@ const TR_UI = {
   "Aucun collaborateur trouvé — la liste dépend de l'import RH mensuel.": "No employee found — the list depends on the monthly HR import.",
   "Connexion refusée": "Login refused",
   "Impossible de charger le référentiel magasins": "Unable to load the store reference list",
-  "Le contenu des trames est pour l’instant en français.": "The meeting templates are in French for now."
+  "Le contenu des trames est pour l’instant en français.": "The meeting templates are in French for now.",
+  "Semaine :": "Week:",
+  "· Mois en cours :": "· Current month:",
+  "— voir où gagner des points": "— see where to gain points",
+  "Écoute & Feedback de vente": "Sales listening & feedback",
+  "4 trames : taux de concrétisation, découverte optique / audio, vierge": "4 templates: conversion rate, optical / hearing discovery, blank",
+  "Pilotage Optique": "Optical management",
+  "Pilotage Audio": "Hearing management",
+  "Entretien de pilotage, 7 étapes": "Management interview, 7 steps",
+  "Entretien de valorisation": "Recognition interview",
+  "Développer le plaisir dans le travail": "Developing enjoyment at work",
+  "Entretien de remotivation": "Remotivation interview",
+  "Remettre le collaborateur en phase de conquête": "Getting the employee back into winning mode",
+  "Entretien de recadrage": "Corrective interview",
+  "Méthode relationnelle / professionnelle": "Relational / professional method",
+  "Lancement de journée": "Daily kick-off",
+  "Présents, objectifs, note libre": "Who is in, targets, free note",
+  "Réunion mensuelle": "Monthly meeting",
+  "Bilan du mois ou débrief, sujets imposés, signatures — vaut lancement de journée": "Monthly review or debrief, mandatory topics, signatures — counts as the daily kick-off",
+  "Accès animateurs réseau / réseau complet": "For network animators / full network",
+  "Entretien annuel": "Annual review",
+  "Augmentations de janvier — animateurs réseau": "January pay rises — network animators",
+  "Entretien annuel — augmentations": "Annual review — pay rises",
+  "← Retour à l'équipe": "← Back to the team",
+  "Effacer": "Clear",
+  "Ouvrir l'équipe": "Open the team"
  },
  "ES": {
   "Choisir un magasin": "Elegir una tienda",
@@ -5642,7 +5667,32 @@ const TR_UI = {
   "Aucun collaborateur trouvé — la liste dépend de l'import RH mensuel.": "No se ha encontrado ningún colaborador — la lista depende de la importación mensual de RR. HH.",
   "Connexion refusée": "Inicio de sesión rechazado",
   "Impossible de charger le référentiel magasins": "No se puede cargar el referencial de tiendas",
-  "Le contenu des trames est pour l’instant en français.": "Por ahora, el contenido de las plantillas está en francés."
+  "Le contenu des trames est pour l’instant en français.": "Por ahora, el contenido de las plantillas está en francés.",
+  "Semaine :": "Semana:",
+  "· Mois en cours :": "· Mes en curso:",
+  "— voir où gagner des points": "— ver dónde ganar puntos",
+  "Écoute & Feedback de vente": "Escucha y feedback de ventas",
+  "4 trames : taux de concrétisation, découverte optique / audio, vierge": "4 plantillas: tasa de conversión, descubrimiento óptica / audio, en blanco",
+  "Pilotage Optique": "Gestión Óptica",
+  "Pilotage Audio": "Gestión Audio",
+  "Entretien de pilotage, 7 étapes": "Entrevista de gestión, 7 pasos",
+  "Entretien de valorisation": "Entrevista de valoración",
+  "Développer le plaisir dans le travail": "Desarrollar el placer en el trabajo",
+  "Entretien de remotivation": "Entrevista de remotivación",
+  "Remettre le collaborateur en phase de conquête": "Volver a poner al colaborador en fase de conquista",
+  "Entretien de recadrage": "Entrevista de reencuadre",
+  "Méthode relationnelle / professionnelle": "Método relacional / profesional",
+  "Lancement de journée": "Arranque de la jornada",
+  "Présents, objectifs, note libre": "Presentes, objetivos, nota libre",
+  "Réunion mensuelle": "Reunión mensual",
+  "Bilan du mois ou débrief, sujets imposés, signatures — vaut lancement de journée": "Balance del mes o debrief, temas obligatorios, firmas — vale como arranque de la jornada",
+  "Accès animateurs réseau / réseau complet": "Acceso animadores de red / red completa",
+  "Entretien annuel": "Entrevista anual",
+  "Augmentations de janvier — animateurs réseau": "Subidas salariales de enero — animadores de red",
+  "Entretien annuel — augmentations": "Entrevista anual — subidas salariales",
+  "← Retour à l'équipe": "← Volver al equipo",
+  "Effacer": "Borrar",
+  "Ouvrir l'équipe": "Abrir el equipo"
  },
  "NL": {
   "Choisir un magasin": "Kies een winkel",
@@ -5699,7 +5749,11 @@ function tr(fr) {
   if (!d) return fr
   const k = fr.trim()
   const r = d[k]
-  return r ? fr.replace(k, r) : fr
+  if (r) return fr.replace(k, r)
+  // Phrase précédée d'un emoji / symbole (« 📈 Score santé… ») : on traduit la suite.
+  const m = k.match(/^([^A-Za-zÀ-ÿ0-9]+)(.+)$/)
+  if (m && d[m[2].trim()]) return fr.replace(m[2].trim(), d[m[2].trim()])
+  return fr
 }
 function _trNoeud(n) {
   if (n.nodeType === 3) {
