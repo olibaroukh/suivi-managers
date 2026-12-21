@@ -1009,8 +1009,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.21-2'
-const SW_VERSION = '2026.12.21-2'
+const APP_VERSION = '2026.12.21-3'
+const SW_VERSION = '2026.12.21-3'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -3853,7 +3853,7 @@ function eaAfficherEquipe() {
   const d = EA.equipe; if (!d) return
   const esc = escapeHtmlClient, zone = document.getElementById('ea-equipe')
   const fait = d.equipe.filter(p => ['signe', 'absent'].includes(eaStatutDe(p))).length
-  let h = '<p><b>' + fait + ' / ' + d.equipe.length + ' entretiens traités</b> (signés ou marqués absents)' + (d.enveloppe ? ' · enveloppe de l\'AR : ' + eaE(d.enveloppe.utilise) + ' / ' + eaE(d.enveloppe.plafond) + ' utilisés' : '') + '. Résultats cumulés à fin ' + esc(d.mois) + (d.projection ? ' (CA projeté à fin décembre)' : '') + '.</p>'
+  let h = (d.enveloppe && d.vue === 'ar' ? eaBlocEnvoiRh(d.enveloppe) : '') + '<p><b>' + fait + ' / ' + d.equipe.length + ' entretiens traités</b> (signés ou marqués absents)' + (d.enveloppe ? ' · enveloppe de l\'AR : ' + eaE(d.enveloppe.utilise) + ' / ' + eaE(d.enveloppe.plafond) + ' utilisés' : '') + '. Résultats cumulés à fin ' + esc(d.mois) + (d.projection ? ' (CA projeté à fin décembre)' : '') + '.</p>'
   h += eaCartesSwotRegles(d) + eaCartesOptions(d)
   d.equipe.forEach((p, i) => {
     const st = EA_STATUT[eaStatutDe(p)] || ['À faire', '#dc2626']
@@ -4022,11 +4022,27 @@ async function eaEnvoyerContrat() {
     p.saisie = Object.assign(p.saisie || {}, { envoyeLe: new Date().toISOString(), envoyeA: j.envoyeA }); showToast('Contrat envoyé à ' + j.envoyeA.join(', ')); eaAfficherPersonne()
   } catch (e) { showToast(e.message) }
 }
+const EA_STATUT_RH = { a_envoyer: 'à envoyer à la RH', modifie: 'modifié depuis l\'envoi', retire: 'retiré depuis l\'envoi', envoye: 'envoyé' }
+function eaBlocEnvoiRh(ev) {
+  const n = ev.enAttenteRh || 0, dt = ev.dernierEnvoiRh ? new Date(ev.dernierEnvoiRh).toLocaleString('fr-FR') : null
+  return '<div style="margin-bottom:10px;padding:10px;border:1px solid ' + (n ? '#f59e0b' : '#16a34a') + ';border-radius:8px;font-size:13px;"><b>Enveloppe de l\'AR : ' + eaE(ev.utilise) + ' utilisés sur ' + eaE(ev.plafond) + ' (reste ' + eaE(ev.plafond - ev.utilise) + ')</b>'
+    + '<br>L\'enveloppe reste modifiable, même après la validation de l\'équipe. Quand tu as terminé, clique sur « Clôturer » : Olivier reçoit la liste à transmettre à la RH.'
+    + '<br>' + (n ? '<b>' + n + ' montant(s) à envoyer</b>' : '✔ Rien en attente') + (dt ? ' · dernier envoi le ' + dt : '') + ' <button type="button" class="btn-primary" ' + (n ? '' : 'disabled ') + 'onclick="eaCloturerEnveloppe()">Clôturer et envoyer à Olivier</button></div>'
+}
+async function eaCloturerEnveloppe() {
+  if (!confirm('Envoyer à Olivier les montants de l\'enveloppe (nouveaux ou modifiés depuis le dernier envoi) ?')) return
+  try {
+    const j = await eaApi('enveloppe-cloture', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code }) })
+    showToast(j.nb + ' montant(s) envoyé(s) à Olivier'); eaOuvrirEquipe()
+  } catch (e) { showToast(e.message) }
+}
 async function eaEnveloppe() {
   const p = EA.equipe.equipe[EA.i], g = id => Number((document.getElementById(id) || {}).value || 0)
   try {
     const j = await eaApi('enveloppe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, matricule: p.matricule, fixe: g('ea-env-fixe'), prime: g('ea-env-prime') }) })
-    EA.equipe.enveloppe = j.enveloppe; p.saisie = Object.assign(p.saisie || {}, { enveloppe: (g('ea-env-fixe') || g('ea-env-prime')) ? { fixe: g('ea-env-fixe'), prime: g('ea-env-prime') } : null })
+    const av = p.enveloppeStatut, aVal = !!(g('ea-env-fixe') || g('ea-env-prime')), nv = aVal ? (av === 'envoye' || av === 'modifie' ? 'modifie' : 'a_envoyer') : (av === 'envoye' || av === 'modifie' ? 'retire' : null)
+    const att = x => x && x !== 'envoye' ? 1 : 0
+    EA.equipe.enveloppe = Object.assign({}, j.enveloppe, { enAttenteRh: Math.max(0, ((EA.equipe.enveloppe || {}).enAttenteRh || 0) + att(nv) - att(av)), dernierEnvoiRh: (EA.equipe.enveloppe || {}).dernierEnvoiRh }); p.enveloppeStatut = nv; p.saisie = Object.assign(p.saisie || {}, { enveloppe: (g('ea-env-fixe') || g('ea-env-prime')) ? { fixe: g('ea-env-fixe'), prime: g('ea-env-prime') } : null })
     showToast('Enveloppe mise à jour'); eaAfficherPersonne(); eaAfficherEquipe()
   } catch (e) { showToast(e.message) }
 }
@@ -4223,7 +4239,7 @@ function eaAfficherPersonne() {
     const mg = p.enveloppeMarges, ev = d.enveloppe || { utilise: 0, plafond: 260 }, cur = s.enveloppe || {}
     h += '<div style="margin-top:14px;padding:10px;border:1px dashed #888;border-radius:8px;font-size:13px;"><b>Enveloppe de l\'animateur réseau</b> — ' + eaE(ev.utilise) + ' déjà répartis sur ' + eaE(ev.plafond) + ' (reste ' + eaE(ev.plafond - ev.utilise) + ', tous magasins de l\'AR confondus)<br>'
     if (!mg.eligible) h += '<span style="opacity:.85;">Aucun complément possible : ' + esc(mg.motif || 'salaire expert') + '.</span>'
-    else h += '<label>Sur le fixe (€ / mois)</label> <input type="number" step="0.01" min="0" id="ea-env-fixe" value="' + (cur.fixe || '') + '" style="width:100px;"> ' + (mg.fixe != null ? '<span style="opacity:.8;">max ' + eaE(mg.fixe) + '</span>' : '') + ' &nbsp; <label>Sur la prime d\'objectif (€ / mois)</label> <input type="number" step="0.01" min="0" id="ea-env-prime" value="' + (cur.prime || '') + '" style="width:100px;"> ' + (mg.prime != null ? '<span style="opacity:.8;">max ' + eaE(mg.prime) + '</span>' : '') + ' <button type="button" onclick="eaEnveloppe()">Attribuer</button>'
+    else h += '<label>Sur le fixe (€ / mois)</label> <input type="number" step="0.01" min="0" id="ea-env-fixe" value="' + (cur.fixe || '') + '" style="width:100px;"> ' + (mg.fixe != null ? '<span style="opacity:.8;">max ' + eaE(mg.fixe) + '</span>' : '') + ' &nbsp; <label>Sur la prime d\'objectif (€ / mois)</label> <input type="number" step="0.01" min="0" id="ea-env-prime" value="' + (cur.prime || '') + '" style="width:100px;"> ' + (mg.prime != null ? '<span style="opacity:.8;">max ' + eaE(mg.prime) + '</span>' : '') + ' <button type="button" onclick="eaEnveloppe()">Attribuer</button>' + (p.enveloppeStatut ? '<br><span style="font-size:12px;">Statut pour la RH : <b>' + EA_STATUT_RH[p.enveloppeStatut] + '</b></span>' : '')
       + (mg.motif ? '<br><span style="color:#f59e0b;">⚠ ' + esc(mg.motif) + '</span>' : '') + '<br><span style="font-size:12px;opacity:.8;">Au choix de l\'AR, dans la limite des plafonds (salaire expert, prime d\'objectif 300 €). Laisse vide pour retirer.</span>'
     h += '</div>'
   }
@@ -4425,7 +4441,7 @@ async function eaExporter() {
         'SALAIRE ACTUEL AU TEMPS DE TRAVAIL': s.salaireTps == null ? null : s.salaireTps, 'PRIME OBJ': s.primeObj == null ? null : s.primeObj, 'SALAIRE A 39H': s.salaire39 == null ? null : s.salaire39, 'CUMUL PRIMES BRUTES': s.cumulPrimes == null ? null : s.cumulPrimes, 'JOURS ABSENCE 2026 (TABLEAU DES SALAIRES)': s.joursAbsenceRh == null ? null : s.joursAbsenceRh,
         'CONTRAT': c.eligible ? 'Oui' : 'Non', 'CAS': c.cas, 'CRITERES STAT ATTEINTS': c.eligible ? l.resultats.statsOk + '/' + l.resultats.statsTotal : null, 'MONTANT AUGMENTATION': c.montant,
         'AUGMENTATION SALAIRE POUR 39H': c.augFixe39, 'AUGMENTATION AU TEMPS DE TRAVAIL': c.augFixeTpsTravail, 'AUGMENTATION PRIME OBJECTIF': c.augPrime,
-        'PRIME EXCEPTIONNELLE': c.primeSupplementaire, 'DONT SUR DEPASSEMENT SALAIRE': c.primeExcFixe, 'DONT SUR DEPASSEMENT PRIME OBJ': c.primeExcPrime, 'ENVELOPPE AR SUR LE FIXE': l.enveloppe ? l.enveloppe.fixe : null, 'ENVELOPPE AR SUR LA PRIME OBJ': l.enveloppe ? l.enveloppe.prime : null, 'PRIME SALAIRE EXPERT': c.primeExpert, 'PRIME EXPERT AU CONTRAT': c.primeExpertContrat || null, 'PRIME ANNUELLE MANAGER': c.primeManagerCA,
+        'PRIME EXCEPTIONNELLE': c.primeSupplementaire, 'DONT SUR DEPASSEMENT SALAIRE': c.primeExcFixe, 'DONT SUR DEPASSEMENT PRIME OBJ': c.primeExcPrime, 'ENVELOPPE AR SUR LE FIXE': l.enveloppe ? l.enveloppe.fixe : null, 'ENVELOPPE AR SUR LA PRIME OBJ': l.enveloppe ? l.enveloppe.prime : null, 'ENVELOPPE AR : STATUT RH': l.envoiRh ? EA_STATUT_RH[l.envoiRh] : null, 'PRIME SALAIRE EXPERT': c.primeExpert, 'PRIME EXPERT AU CONTRAT': c.primeExpertContrat || null, 'PRIME ANNUELLE MANAGER': c.primeManagerCA,
         'NOUVEAU SALAIRE POUR 39H': c.nouveauSalaire39, 'NOUVEAU SALAIRE AU TEMPS DE TRAVAIL': c.nouveauSalaireTpsTravail, 'NOUVELLE PRIME OBJ': c.nouvellePrimeObj,
         'TAUX DE PRESENCE (ECOLE)': l.agenda && l.agenda.tauxPresence != null ? l.agenda.tauxPresence : null, 'JOURS ABSENCE': l.agenda ? l.agenda.joursAbsence : null, 'ABSENCES RETENUES': l.agenda && l.agenda.absenceRetenue ? 'Oui' : null,
         'MONTANT AVANT PRORATA': c.prorataAugmentation && c.prorataAugmentation.coef < 1 ? c.prorataAugmentation.montantAvant : null, 'MONTANT FORCE (MOTIF)': c.forcage ? c.forcage.motif || 'Forcé' : null, 'MUTATION (MAGASIN : MOIS)': l.mutation ? l.mutation.map(m => m.code + ' : ' + m.mois).join(' ; ') : null, 'PASSE MANAGER EN 2026 (CALCUL OPTICIEN)': l.passeManager ? 'Oui' : null,
