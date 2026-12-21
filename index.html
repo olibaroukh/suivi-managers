@@ -1009,8 +1009,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.21-3'
-const SW_VERSION = '2026.12.21-3'
+const APP_VERSION = '2026.12.21-4'
+const SW_VERSION = '2026.12.21-4'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -4356,6 +4356,30 @@ function eaMutRender() {
   }
   z.innerHTML = h
 }
+// Collaborateur rattaché à plusieurs magasins : par défaut le 1er magasin ; au choix, un magasin retenu ou une répartition en % entre ses magasins
+function eaBlocMulti(p) {
+  const mm = p.multiMagasins, ch = mm.choix, esc = escapeHtmlClient
+  const mode = ch ? ch.mode : 'defaut'
+  let h = '<div style="margin-top:12px;padding:10px;border:1px solid #f59e0b;border-radius:8px;font-size:13px;"><b>Collaborateur sur plusieurs magasins</b> : ' + mm.codes.map(c => esc(c.libelle)).join(' / ')
+    + '<br><span style="opacity:.85;">Choisis comment calculer son entretien : sur un seul magasin, ou en répartissant l\'objectif et le CA du magasin entre ses magasins. Un seul manager valide.</span><br>'
+    + '<select id="ea-mm-mode" onchange="eaMultiMode(this.value)"><option value="defaut"' + (mode === 'defaut' ? ' selected' : '') + '>Premier magasin (par défaut)</option><option value="retenu"' + (mode === 'retenu' ? ' selected' : '') + '>Un seul magasin retenu</option><option value="repartition"' + (mode === 'repartition' ? ' selected' : '') + '>Répartition en % entre les magasins</option></select> '
+  if (mode === 'retenu') h += '<select id="ea-mm-choix">' + mm.codes.map(c => '<option value="' + esc(c.code) + '"' + (ch && String(ch.code) === c.code ? ' selected' : '') + '>' + esc(c.libelle) + '</option>').join('') + '</select> <button type="button" class="btn-primary" onclick="eaMultiSauver()">Enregistrer</button>'
+  else if (mode === 'repartition') h += '<div style="margin-top:6px;">' + mm.codes.map(c => { const pt = ch && ch.parts ? ch.parts.find(x => String(x.code) === c.code) : null; return '<label style="display:inline-block;margin-right:10px;">' + esc(c.libelle) + ' <input type="number" min="0" max="100" step="1" class="ea-mm-part" data-code="' + esc(c.code) + '" value="' + (pt ? pt.part : '') + '" style="width:60px;"> %</label>' }).join('') + '<button type="button" class="btn-primary" onclick="eaMultiSauver()">Enregistrer</button> <span style="opacity:.8;">(total = 100 %)</span></div>'
+  else h += '<button type="button" class="btn-primary" onclick="eaMultiSauver()">Enregistrer</button>'
+  return h + '</div>'
+}
+function eaMultiMode(v) { const p = EA.equipe.equipe[EA.i]; p.multiMagasins = Object.assign({}, p.multiMagasins, { choix: v === 'defaut' ? null : { mode: v, code: p.multiMagasins.codes[0].code, parts: [] } }); p.multiMagasins._tmp = true; eaAfficherPersonne(); const sel = document.getElementById('ea-mm-mode'); if (sel) sel.value = v }
+async function eaMultiSauver() {
+  const p = EA.equipe.equipe[EA.i], mode = (document.getElementById('ea-mm-mode') || {}).value || 'defaut'
+  const corps = { code: EA.equipe.code, matricule: p.matricule, mode }
+  if (mode === 'retenu') corps.choix = (document.getElementById('ea-mm-choix') || {}).value
+  if (mode === 'repartition') corps.parts = [...document.querySelectorAll('.ea-mm-part')].map(x => ({ code: x.dataset.code, part: Number(x.value || 0) })).filter(x => x.part > 0)
+  try {
+    await eaApi('multi-magasins', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })
+    showToast('Enregistré — entretien recalculé')
+    const i = EA.i; await eaOuvrirEquipe(); if (EA.equipe && EA.equipe.equipe[i]) { EA.i = i; eaAfficherPersonne() }
+  } catch (e) { showToast(e.message) }
+}
 function eaMutInit(p) {
   const l = p.mutation ? p.mutation.map(x => ({ code: String(x.code), mois: x.mois })) : []
   EA.mut = { actif: l.length > 0, lignes: l }
@@ -4406,6 +4430,7 @@ function eaBlocsAugmentation(p, d, vueAr) {
     + (pr.coefAugmentation != null && pr.coefAugmentation < 1 && pr.montantAvant != null && !f ? '<br>Montant avant prorata : ' + eaE(pr.montantAvant) + ' → après prorata : <b>' + eaE(a.montant) + '</b>.' : '')
     + (pr.moisCouverts ? '<br><span style="font-size:12px;opacity:.8;">Calculé sur ' + pr.moisCouverts + ' mois d\'agenda RH.</span>' : '') + '</div>'
   if (f) h += '<div style="margin-top:10px;padding:10px;border:2px solid #f59e0b;border-radius:8px;font-size:13px;"><b>Montant fixé par Olivier</b>' + (f.actif ? '' : ' : ' + eaE(f.fixe) + ' sur le fixe + ' + eaE(f.prime) + ' sur la prime d\'objectif (hors enveloppe de l\'AR)' + (f.motif ? '<br>Motif : ' + esc(f.motif) : '') + (f.calculeAvant ? '<br><span style="opacity:.8;">Montant calculé avant forçage : ' + eaE(f.calculeAvant.montant) + '.</span>' : '')) + '</div>'
+  if (p.multiMagasins) h += eaBlocMulti(p)
   if (!p.manuel && !p.nouveau) h += '<div id="ea-mut" style="margin-top:12px;padding:10px;border:1px dashed #888;border-radius:8px;font-size:13px;"></div>'
   h += '<details style="margin-top:12px;font-size:13px;"><summary style="cursor:pointer;">' + (p.nouveau ? 'Un cas non prévu par les règles (ex. arrivé(e) en cours d\'année, augmentation souhaitée) ? Le signaler à Olivier' : 'Un cas non prévu par les règles ? Le signaler à Olivier') + '</summary><textarea id="ea-cp-texte" rows="3" style="width:95%;margin-top:6px;" placeholder="' + (p.nouveau ? 'Montant souhaité (fixe / prime) et raison (reprise d\'ancienneté, résultats…)' : 'Explique la situation en quelques mots (poste changé, longue absence, erreur de données…)') + '"></textarea><br><button type="button" onclick="eaSignaler()">Envoyer à Olivier</button></details>'
   if (eaAdmin()) h += '<div style="margin-top:12px;padding:10px;border:1px solid #d03a2a;border-radius:8px;font-size:13px;"><b>Forcer l\'augmentation</b> — réservé à Olivier : montants fixés à la main, hors enveloppe de l\'AR, sans plafond ni prorata.<br>'
