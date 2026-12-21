@@ -1009,8 +1009,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.20-10'
-const SW_VERSION = '2026.12.20-8'
+const APP_VERSION = '2026.12.21-1'
+const SW_VERSION = '2026.12.21-1'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -4183,8 +4183,13 @@ function eaAfficherPersonne() {
   if (p.manuel) {
     h += '<p>Personne ajoutée à la main : ses résultats ne sont pas dans Suivi Stats, donc aucune augmentation n\'est calculée automatiquement' + (p.nouveau ? ' (arrivée après janvier 2026 : en principe seul le contrat 2027 est à signer)' : '') + '. L\'animateur réseau fixe le montant.</p>'
     if (vueAr && !p.nouveau) h += '<label style="font-size:13px;"><b>Augmentation décidée par l\'AR</b> (€ brut / mois, facultatif)</label><br><input type="number" data-k="montantManuel" value="' + (s.montantManuel == null ? '' : s.montantManuel) + '" style="width:160px;"> €'
-  } else if (p.nouveau) h += '<p>Arrivé(e) après janvier 2026 : pas de contrat 2026, donc pas d\'augmentation cette année. Seul le contrat 2027 est à signer.</p>'
+  } else if (p.nouveau) {
+    h += '<p>Arrivé(e) après janvier 2026 : pas de contrat 2026, donc pas d\'augmentation cette année. Seul le contrat 2027 est à signer.</p>'
+    if (a) h +=  /* a = p.augmentation : présent seulement si Olivier a forcé un montant */ '<div style="margin-top:10px;padding:12px;border:2px solid #d03a2a;border-radius:8px;"><b>Augmentation 2027 accordée à titre exceptionnel : ' + eaE(a.fixe + a.primeObj) + ' brut / mois, dont ' + eaE(a.fixe) + ' sur le salaire fixe et ' + eaE(a.primeObj) + ' sur la prime d\'objectif</b></div>'
+    else h += '<p style="font-size:13px;opacity:.85;">Une augmentation est quand même souhaitée ? Utilise « Un cas non prévu par les règles » plus bas : Olivier reçoit ta demande par mail et peut fixer le montant.</p>'
+  }
   else {
+    h += eaBlocPasseManager(p)
     h += '<p style="font-size:13px;opacity:.85;">Résultats cumulés à fin ' + esc(d.mois) + (d.projection ? ' ; les chiffres d\'affaires sont projetés à fin décembre (cumul × 12 / mois écoulés)' : '') + '. Si un chiffre est faux, corrige-le ci-dessous en expliquant pourquoi.</p>'
     const tab = (lib, lignes, total, retenu) => '<p style="margin:12px 0 4px;"><b>' + esc(lib) + '</b>' + (retenu ? ' <span style="background:#16a34a;color:#fff;border-radius:4px;padding:1px 6px;font-size:12px;">cas retenu</span>' : '') + '</p><table style="width:100%;border-collapse:collapse;font-size:13px;"><tr style="opacity:.7;"><td>Critère</td><td>Gratification (€ brut / mois)</td><td>Résultat</td></tr>' + lignes.map(eaLigneGrat).join('') + (total ? '<tr style="border-top:1px solid #444;"><td style="padding:6px;"><b>Total possible</b></td><td style="padding:6px;"><b>' + eaE(total) + '</b></td><td></td></tr>' : '') + '</table>'
     h += tab(g.labelCas1, g.cas1, null, g.casRetenu === 1) + tab(g.labelCas2, g.cas2, g.totalCas2, g.casRetenu === 2)
@@ -4211,7 +4216,7 @@ function eaAfficherPersonne() {
     h += '<br><span style="font-size:12px;opacity:.8;">L\'intégralité de l\'augmentation n\'est effective que si le siège n\'a pas émis plus d\'un avertissement individuel sur la période. Le montant définitif sera confirmé en janvier 2027.</span></div>'
   }
   eaMutInit(p)
-  if (!p.manuel && !p.nouveau) h += eaBlocsAugmentation(p, d, vueAr)
+  if (!p.manuel) h += eaBlocsAugmentation(p, d, vueAr)
   if (vueAr && p.enveloppeMarges) {
     const mg = p.enveloppeMarges, ev = d.enveloppe || { utilise: 0, plafond: 260 }, cur = s.enveloppe || {}
     h += '<div style="margin-top:14px;padding:10px;border:1px dashed #888;border-radius:8px;font-size:13px;"><b>Enveloppe de l\'animateur réseau</b> — ' + eaE(ev.utilise) + ' déjà répartis sur ' + eaE(ev.plafond) + ' (reste ' + eaE(ev.plafond - ev.utilise) + ', tous magasins de l\'AR confondus)<br>'
@@ -4356,9 +4361,25 @@ async function eaMutSauver() {
     const i = EA.i; await eaOuvrirEquipe(); if (EA.equipe && EA.equipe.equipe[i]) { EA.i = i; eaAfficherPersonne() }
   } catch (e) { showToast(e.message) }
 }
+// Manager promu en cours d'année 2026 : il a signé un contrat opticien (collaborateur) en janvier, son augmentation se calcule comme celle d'un opticien.
+// Case réservée à l'AR et à Olivier ; son contrat 2027 reste le contrat Manager.
+function eaBlocPasseManager(p) {
+  if (EA.manager || !p.manager || p.manuel) return ''
+  return '<label style="display:block;margin:10px 0;padding:10px;border:1px dashed #888;border-radius:8px;font-size:13px;"><input type="checkbox" id="ea-passe-mgr"' + (p.passeManager ? ' checked' : '') + ' onchange="eaPasseManager(this.checked)"> <b>Est passé manager courant 2026</b>'
+    + '<br><span style="opacity:.85;">À cocher s\'il a signé un contrat opticien (collaborateur) en janvier 2026 : son augmentation est alors calculée comme celle d\'un opticien (CA individuel, puis CA magasin et critères individuels), et non comme celle d\'un manager. Son contrat 2027 reste le contrat Manager.'
+    + (p.passeManager ? '<br><b style="color:#f59e0b;">Case cochée : calcul « collaborateur » ci-dessous.</b>' : '') + '</span></label>'
+}
+async function eaPasseManager(actif) {
+  const p = EA.equipe.equipe[EA.i]
+  try {
+    await eaApi('passe-manager', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: EA.equipe.code, matricule: p.matricule, actif: !!actif }) })
+    showToast(actif ? 'Calculé comme un opticien (contrat signé en janvier 2026)' : 'Calculé comme un manager')
+    const i = EA.i; await eaOuvrirEquipe(); if (EA.equipe && EA.equipe.equipe[i]) { EA.i = i; eaAfficherPersonne() }
+  } catch (e) { showToast(e.message); const c = document.getElementById('ea-passe-mgr'); if (c) c.checked = !actif }
+}
 // Prorata (alternants, absences), forçage d'Olivier, mutation et signalement d'un cas particulier, sous l'augmentation
 function eaBlocsAugmentation(p, d, vueAr) {
-  const esc = escapeHtmlClient, pr = p.prorata || {}, a = p.augmentation || {}, f = p.forcage, lg = []
+  const esc = escapeHtmlClient, pr = p.nouveau ? {} : (p.prorata || {}), a = p.augmentation || {}, f = p.forcage, lg = []
   if (pr.tauxPresence != null) lg.push('<b>Alternance (journées école) :</b> présence de ' + Math.round(pr.tauxPresence * 100) + ' % sur l\'année (' + pr.joursEcole + ' jours d\'école) : l\'objectif individuel et le montant de l\'augmentation sont proratisés.')
   if (pr.absenceRetenue) lg.push('<b>Absences :</b> ' + pr.joursAbsence + ' jours d\'absence sur l\'année (à partir de ' + pr.seuilAbsenceJours + ' jours, le montant est réduit) : montant réduit de ' + (pr.tauxAbsence * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %.')
   let h = ''
@@ -4367,7 +4388,7 @@ function eaBlocsAugmentation(p, d, vueAr) {
     + (pr.moisCouverts ? '<br><span style="font-size:12px;opacity:.8;">Calculé sur ' + pr.moisCouverts + ' mois d\'agenda RH.</span>' : '') + '</div>'
   if (f) h += '<div style="margin-top:10px;padding:10px;border:2px solid #f59e0b;border-radius:8px;font-size:13px;"><b>Montant fixé par Olivier</b>' + (f.actif ? '' : ' : ' + eaE(f.fixe) + ' sur le fixe + ' + eaE(f.prime) + ' sur la prime d\'objectif (hors enveloppe de l\'AR)' + (f.motif ? '<br>Motif : ' + esc(f.motif) : '') + (f.calculeAvant ? '<br><span style="opacity:.8;">Montant calculé avant forçage : ' + eaE(f.calculeAvant.montant) + '.</span>' : '')) + '</div>'
   if (!p.manuel && !p.nouveau) h += '<div id="ea-mut" style="margin-top:12px;padding:10px;border:1px dashed #888;border-radius:8px;font-size:13px;"></div>'
-  h += '<details style="margin-top:12px;font-size:13px;"><summary style="cursor:pointer;">Un cas non prévu par les règles ? Le signaler à Olivier</summary><textarea id="ea-cp-texte" rows="3" style="width:95%;margin-top:6px;" placeholder="Explique la situation en quelques mots (poste changé, longue absence, erreur de données…)"></textarea><br><button type="button" onclick="eaSignaler()">Envoyer à Olivier</button></details>'
+  h += '<details style="margin-top:12px;font-size:13px;"><summary style="cursor:pointer;">' + (p.nouveau ? 'Un cas non prévu par les règles (ex. arrivé(e) en cours d\'année, augmentation souhaitée) ? Le signaler à Olivier' : 'Un cas non prévu par les règles ? Le signaler à Olivier') + '</summary><textarea id="ea-cp-texte" rows="3" style="width:95%;margin-top:6px;" placeholder="' + (p.nouveau ? 'Montant souhaité (fixe / prime) et raison (reprise d\'ancienneté, résultats…)' : 'Explique la situation en quelques mots (poste changé, longue absence, erreur de données…)') + '"></textarea><br><button type="button" onclick="eaSignaler()">Envoyer à Olivier</button></details>'
   if (eaAdmin()) h += '<div style="margin-top:12px;padding:10px;border:1px solid #d03a2a;border-radius:8px;font-size:13px;"><b>Forcer l\'augmentation</b> — réservé à Olivier : montants fixés à la main, hors enveloppe de l\'AR, sans plafond ni prorata.<br>'
     + '<label>Sur le fixe (€ / mois, au temps de travail)</label> <input type="number" step="0.01" min="0" id="ea-frc-fixe" value="' + (f && !f.actif ? f.fixe : '') + '" style="width:100px;"> &nbsp; <label>Sur la prime d\'objectif (€ / mois)</label> <input type="number" step="0.01" min="0" id="ea-frc-prime" value="' + (f && !f.actif ? f.prime : '') + '" style="width:100px;"><br>'
     + '<input type="text" id="ea-frc-motif" placeholder="Motif (obligatoire)" value="' + esc(f && !f.actif ? f.motif || '' : '') + '" style="width:90%;margin-top:6px;"><br>'
@@ -4404,7 +4425,7 @@ async function eaExporter() {
         'PRIME EXCEPTIONNELLE': c.primeSupplementaire, 'DONT SUR DEPASSEMENT SALAIRE': c.primeExcFixe, 'DONT SUR DEPASSEMENT PRIME OBJ': c.primeExcPrime, 'ENVELOPPE AR SUR LE FIXE': l.enveloppe ? l.enveloppe.fixe : null, 'ENVELOPPE AR SUR LA PRIME OBJ': l.enveloppe ? l.enveloppe.prime : null, 'PRIME SALAIRE EXPERT': c.primeExpert, 'PRIME EXPERT AU CONTRAT': c.primeExpertContrat || null, 'PRIME ANNUELLE MANAGER': c.primeManagerCA,
         'NOUVEAU SALAIRE POUR 39H': c.nouveauSalaire39, 'NOUVEAU SALAIRE AU TEMPS DE TRAVAIL': c.nouveauSalaireTpsTravail, 'NOUVELLE PRIME OBJ': c.nouvellePrimeObj,
         'TAUX DE PRESENCE (ECOLE)': l.agenda && l.agenda.tauxPresence != null ? l.agenda.tauxPresence : null, 'JOURS ABSENCE': l.agenda ? l.agenda.joursAbsence : null, 'ABSENCES RETENUES': l.agenda && l.agenda.absenceRetenue ? 'Oui' : null,
-        'MONTANT AVANT PRORATA': c.prorataAugmentation && c.prorataAugmentation.coef < 1 ? c.prorataAugmentation.montantAvant : null, 'MONTANT FORCE (MOTIF)': c.forcage ? c.forcage.motif || 'Forcé' : null, 'MUTATION (MAGASIN : MOIS)': l.mutation ? l.mutation.map(m => m.code + ' : ' + m.mois).join(' ; ') : null,
+        'MONTANT AVANT PRORATA': c.prorataAugmentation && c.prorataAugmentation.coef < 1 ? c.prorataAugmentation.montantAvant : null, 'MONTANT FORCE (MOTIF)': c.forcage ? c.forcage.motif || 'Forcé' : null, 'MUTATION (MAGASIN : MOIS)': l.mutation ? l.mutation.map(m => m.code + ' : ' + m.mois).join(' ; ') : null, 'PASSE MANAGER EN 2026 (CALCUL OPTICIEN)': l.passeManager ? 'Oui' : null,
         'OBJECTIF CA INDIVIDUEL 2027 (BRUT)': l.saisieExport && l.saisieExport.objectif2027 != null ? l.saisieExport.objectif2027 : null, 'CA PERSONNEL 2026': l.resultats.caPerso == null ? null : Math.round(l.resultats.caPerso), 'OBJECTIF PERSONNEL 2026 (BRUT)': l.resultats.objectifPerso == null ? null : l.resultats.objectifPerso, 'OBJECTIF PERSONNEL 2026 (APRES PRORATA)': l.resultats.objectifProrata == null ? null : Math.round(l.resultats.objectifProrata), 'OBJECTIF PERSO ATTEINT': l.resultats.caPersoAtteint ? 'Oui' : 'Non',
         'STATUT ENTRETIEN': l.saisieExport ? (l.saisieExport.absent ? 'Absent(e)' : l.saisieExport.statut === 'signe' ? 'Signé' : l.saisieExport.statut ? 'En cours' : 'Non commencé') : null, 'EQUIPE VALIDEE PAR L\'AR': l.saisieExport && l.saisieExport.valide ? 'Oui' : 'Non',
         'OBSERVATION': c.motifNonEligible || c.alertes.join(' | ') }
