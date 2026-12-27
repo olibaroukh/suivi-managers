@@ -862,6 +862,11 @@ select,input,textarea,button{font-family:inherit}
       <button type="button" class="btn-secondary" style="margin:0; width:auto; padding:10px 16px;" onclick="ajouterPresentLibre()">Ajouter</button>
     </div>
 
+    <h3>Focus du jour</h3>
+    <div class="hint" id="lancement-focus-hint"></div>
+    <div id="lancement-focus"></div>
+    <div class="ta-wrap" id="lancement-focus-perso-wrap" style="display:none;"><textarea id="lancement-focus-perso" placeholder="Ajouter une action du jour (sans nommer personne)…" rows="2"></textarea><button type="button" class="mic-btn" onclick="toggleDictation('lancement-focus-perso', this)">🎤</button></div>
+
     <label>Objectifs du jour</label>
     <div class="ta-wrap"><textarea id="lancement-objectifs"></textarea><button type="button" class="mic-btn" onclick="toggleDictation('lancement-objectifs', this)">🎤</button></div>
     <label>Note libre</label>
@@ -1009,8 +1014,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.21-4'
-const SW_VERSION = '2026.12.21-4'
+const APP_VERSION = '2026.12.28-1'
+const SW_VERSION = '2026.12.28-1'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -3354,12 +3359,23 @@ function renderLancementMensuelGrid(prefillData) {
   `).join('')
 }
 
+async function chargerFocusLancement() {
+  try {
+    const res = await fetch(RELAY + '/focus-jour?magasin_code=' + encodeURIComponent(state.currentMagasin.code), { headers: { 'X-Store-Token': STORE_TOKEN } })
+    const d = await res.json()
+    if (d && d.focus) renderLancementFocus(d.focus, d.periode, d.maj)
+  } catch (e) { /* proposition indisponible : saisie libre */ }
+}
+
 async function startLancement() {
   document.getElementById('lancement-date').value = new Date().toISOString().slice(0, 10)
   renderLancementMensuelGrid(null)
   document.getElementById('lancement-mensuel-hint').textContent = ''
+  state.focusLancement = null
+  renderLancementFocus(null)
   goTo('screen-lancement')
   if (!state.currentMagasin) return
+  chargerFocusLancement()
   try {
     const res = await fetch(RELAY + '/store-monthly-stats?magasin_code=' + encodeURIComponent(state.currentMagasin.code), {
       headers: { 'X-Store-Token': STORE_TOKEN }
@@ -3377,6 +3393,53 @@ async function startLancement() {
   } catch (e) {
     document.getElementById('lancement-mensuel-hint').textContent = 'Pré-remplissage indisponible — saisie libre.'
   }
+}
+
+// Focus du jour (28/12) — actions proposées par PEDLV (relais /focus-jour), à garder,
+// décocher ou compléter. Les actions individuelles citent le prénom (demande d'Olivier) ;
+// pour l'entraide, le collègue aidé reste à l'écran (🔒), hors du texte envoyé.
+function escFocus(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) }
+function renderLancementFocus(focus, periode, maj) {
+  const box = document.getElementById('lancement-focus')
+  const hint = document.getElementById('lancement-focus-hint')
+  const perso = document.getElementById('lancement-focus-perso-wrap')
+  perso.style.display = ''
+  if (!focus || !((focus.equipe || []).length || (focus.individuelles || []).length)) {
+    box.innerHTML = ''
+    hint.textContent = 'Pas de proposition PEDLV pour ce magasin (rapport du mois non généré) — tu peux saisir tes propres actions ci-dessous.'
+    return
+  }
+  const jours = maj ? Math.floor((Date.now() - new Date(maj).getTime()) / 86400000) : null
+  hint.textContent = `Proposé d'après le rapport PEDLV (${periode || 'mois en cours'}${jours != null && jours >= 0 ? ', généré il y a ' + jours + ' j' : ''}). Garde 2–3 actions, décoche le reste.`
+  const ligne = (cls, i, texte, prive, coche) => `<label style="display:block; margin:6px 0;"><input type="checkbox" class="${cls}" data-i="${i}" ${coche ? 'checked' : ''}> ${escFocus(texte)}${prive ? ` <span style="color:#b26a00; font-size:12px;">🔒 ${escFocus(prive)}</span>` : ''}</label>`
+  let h = ''
+  if ((focus.equipe || []).length) {
+    h += '<div style="font-weight:600; margin-top:8px;">🎯 Pour toute l\'équipe</div>'
+    h += focus.equipe.map((e, i) => ligne('foc-eq', i, `${e.levier} — ${e.texte}`, e.contexte, i < 2)).join('')
+  }
+  if ((focus.entraide || []).length) {
+    h += '<div style="font-weight:600; margin-top:8px;">🤝 Entraide</div>'
+    h += focus.entraide.map((e, i) => ligne('foc-en', i, e.texte, e.pour ? 'pour ' + e.pour : '', i === 0)).join('')
+  }
+  if ((focus.individuelles || []).length) {
+    h += '<div style="font-weight:600; margin-top:8px;">👤 Accompagnement individuel <span style="font-weight:400; font-size:12px; color:#888;">(à préparer pour l\'entretien individuel)</span></div>'
+    h += focus.individuelles.map((e, i) => ligne('foc-in', i, e.texte, '', i === 0)).join('')
+  }
+  box.innerHTML = h
+  state.focusLancement = focus
+}
+
+function lignesFocusLancement() {
+  const f = state.focusLancement || {}
+  const sel = (cls, tab, fn) => [...document.querySelectorAll('#lancement-focus .' + cls + ':checked')].map(el => (tab || [])[Number(el.dataset.i)]).filter(Boolean).map(fn)
+  const out = [
+    ...sel('foc-eq', f.equipe, e => `${e.levier} : ${e.texte}`),
+    ...sel('foc-en', f.entraide, e => e.texte),
+    ...sel('foc-in', f.individuelles, e => e.texte),
+  ]
+  const perso = (document.getElementById('lancement-focus-perso') || {}).value
+  if (perso && perso.trim()) out.push(perso.trim())
+  return out
 }
 
 function ajouterPresentLibre() {
@@ -3399,7 +3462,9 @@ function previewLancement() {
   if (!remplipar || !poste || !date) { showToast('Merci de renseigner prénom, poste et date'); return }
 
   const presents = [...document.querySelectorAll('#lancement-presents input:checked')].map(el => el.value)
-  const objectifs = document.getElementById('lancement-objectifs').value
+  const objSaisis = document.getElementById('lancement-objectifs').value
+  const focusLignes = lignesFocusLancement()
+  const objectifs = (focusLignes.length ? 'Focus du jour :\n' + focusLignes.map(l => '• ' + l).join('\n') + (objSaisis.trim() ? '\n\n' : '') : '') + objSaisis
   const noteLibre = document.getElementById('lancement-note').value
   const mensuel = {}
   LANCEMENT_MENSUEL_FIELDS.forEach(f => { mensuel[f.key] = document.getElementById(`stat-lancement-mensuel-${f.key}`).value })
