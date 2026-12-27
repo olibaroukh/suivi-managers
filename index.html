@@ -1014,8 +1014,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.28-1'
-const SW_VERSION = '2026.12.28-1'
+const APP_VERSION = '2026.12.28-3'
+const SW_VERSION = '2026.12.28-3'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -4309,7 +4309,7 @@ function eaAfficherPersonne() {
     h += '</div>'
   }
   if (!EA.manager) h += eaBlocMouvement(p, d)   // changements de janvier 2027 : AR / Olivier seulement
-  h += sec('6 / Objectif de CA individuel pour 2027') + '<p style="font-size:13px;">À fixer à la fin de l\'entretien, une fois le bilan et l\'augmentation discutés. Objectif brut en € (proratisé si le magasin a un objectif annuel inférieur à 1 100 000 €).</p>' + (d.magasin2027 && d.magasin2027.objectif != null ? '<p style="font-size:13px;">Objectif annuel 2027 du magasin : <b>' + Number(d.magasin2027.objectif).toLocaleString('fr-FR') + ' €</b>' + (d.magasin2027.facteur < 1 ? ' → les objectifs individuels seront proratisés à ' + Math.round(d.magasin2027.facteur * 1000) / 10 + ' % (objectif magasin / 1 100 000 €).' : ' (supérieur ou égal à 1 100 000 € : pas de prorata).') + '<span id="ea-obj-prorata"></span></p>' : '<p style="font-size:13px;color:#f59e0b;">Objectif annuel 2027 du magasin pas encore importé.</p>')
+  h += sec('6 / Objectif de CA individuel pour 2027') + '<p style="font-size:13px;">À fixer à la fin de l\'entretien, une fois le bilan et l\'augmentation discutés. Objectif brut en € (proratisé si le magasin a un objectif annuel inférieur à 1 100 000 €).</p>' + (p.ocm ? '<p style="font-size:13px;"><b>OC Mobile (' + esc(p.ocm.libelle) + ')</b> : le minimum de 275 000 € concerne la <b>moyenne</b> des objectifs de l\'équipe, quel que soit l\'objectif du camion. Si cette personne est sur plusieurs points de vente (camion compris), indique sa présence en % dans « Plusieurs magasins » : son objectif compte alors dans la moyenne de chaque point de vente au prorata de sa présence.</p>' : '') + (!p.ocm && d.magasin2027 && d.magasin2027.objectif != null ? '<p style="font-size:13px;">Objectif annuel 2027 du magasin : <b>' + Number(d.magasin2027.objectif).toLocaleString('fr-FR') + ' €</b>' + (d.magasin2027.facteur < 1 ? ' → les objectifs individuels seront proratisés à ' + Math.round(d.magasin2027.facteur * 1000) / 10 + ' % (objectif magasin / 1 100 000 €).' : ' (supérieur ou égal à 1 100 000 € : pas de prorata).') + '<span id="ea-obj-prorata"></span></p>' : (p.ocm ? '' : '<p style="font-size:13px;color:#f59e0b;">Objectif annuel 2027 du magasin pas encore importé.</p>'))
     + '<input type="number" data-k="obj27" value="' + (s.objectif2027 == null ? '' : s.objectif2027) + '" style="width:160px;"' + disObj + '> €'
 
   h += sec('7 / Signatures') + '<p style="font-size:13px;">Fait à ' + esc((mag && mag.libelle) || '') + ', en double exemplaire, le ' + new Date().toLocaleDateString('fr-FR') + '. « Lu et approuvé ».</p>'
