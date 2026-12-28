@@ -1014,8 +1014,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.28-3'
-const SW_VERSION = '2026.12.28-3'
+const APP_VERSION = '2026.12.28-4'
+const SW_VERSION = '2026.12.28-4'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -3901,6 +3901,8 @@ async function eaRemplirMagasins() {
   if (!eaAdmin()) {
     try { const r = await fetch(RELAY + '/mon-perimetre', { headers: { 'X-Store-Token': STORE_TOKEN, 'X-AR-Session': eaSessionOk() || '' } }); const j = await r.json(); if (j.ok && j.codes) { const v = new Set(j.codes.map(String)); l = l.filter(m => v.has(String(m.code))) } } catch (e) { }
   }
+  // 28/12/2026 : camions OC Mobile (succursales actives), absents du référentiel des applis terrain : ajoutés à la liste (Olivier : tous ; AR : ceux de son périmètre)
+  if (!EA.manager) { try { const c = await eaApi('camions'); (c.camions || []).forEach(x => { if (!l.some(m => String(m.code) === String(x.code))) l.push({ code: x.code, libelle: x.libelle || x.code }) }) } catch (e) { } }
   l.sort((a, b) => (a.libelle || '').localeCompare(b.libelle || '', 'fr'))
   s.innerHTML = l.map(m => '<option value="' + escapeHtmlClient(String(m.code)) + '">' + escapeHtmlClient(m.libelle || m.code) + '</option>').join('')
 }
