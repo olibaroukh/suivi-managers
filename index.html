@@ -1014,8 +1014,8 @@ select,input,textarea,button{font-family:inherit}
 // ============================================================================
 // CONFIGURATION — à vérifier/compléter avant mise en prod
 // ============================================================================
-const APP_VERSION = '2026.12.28-4'
-const SW_VERSION = '2026.12.28-4'
+const APP_VERSION = '2026.12.28-5'
+const SW_VERSION = '2026.12.28-5'
 const RELAY = 'https://zimbra-relay.oli-baroukh.workers.dev'
 // URL du référentiel magasins.csv — À CONFIRMER (repo réel non vérifié pour cette appli)
 const MAGASINS_CSV_URL = 'https://zimbra-relay.oli-baroukh.workers.dev/referentiel/magasins.csv'
@@ -3916,6 +3916,34 @@ const EA_BILAN = [['b1', 'Comment as-tu vécu l\'année écoulée ? (Points fort
 const EA_REUSSIR = [['r1', 'Quels sont tes objectifs professionnels ?'], ['r2', 'Selon toi, que faut-il pour les atteindre ?'], ['r3', 'Quelles évolutions envisages-tu en termes de responsabilités ? Quels sont tes atouts pour les atteindre ? Tes limites ?'], ['r4', 'Quels sont tes besoins de formation à moyen terme ?'], ['r5', 'Qu\'attends-tu de ton manager / AR ?'], ['r6', 'Que vas-tu apporter cette année ? Au magasin, à l\'équipe, à la société']]
 const EA_STATUT = { brouillon: ['En cours', '#b45309'], signe: ['Signé', '#16a34a'], absent: ['Absent(e)', '#6b7280'], valide: ['Validé par l\'AR', '#16a34a'] }
 function eaStatutDe(p) { return (p.saisie && p.saisie.statut) || null }
+// 28/12/2026 : récap de l'équipe sous la liste : objectifs 2027 saisis (même avant validation) + moyenne, et cas d'augmentation (sans montant)
+function eaCasAugmentation(p) {
+  if (p.saisie && p.saisie.absent) return ['Absent(e)', '#6b7280']
+  if (p.forcage) return ['Montant fixé par Olivier', '#b45309']
+  if (p.manuel) return ['Fixée par l\'animateur réseau', '#b45309']
+  const a = p.augmentation
+  if (!a) return ['Pas d\'augmentation (arrivé(e) après janvier 2026)', '#6b7280']
+  if (a.expertCas2) return ['Pas d\'augmentation (salaire expert, cas 1 non atteint)', '#dc2626']
+  if (a.montant > 0 && a.cas) return ['Cas ' + a.cas, a.cas === 1 ? '#16a34a' : '#2563eb']
+  if (a.montant > 0 || a.primeExpert > 0) return ['Augmentation', '#16a34a']
+  return ['Pas d\'augmentation', '#dc2626']
+}
+function eaRecapEquipe(d) {
+  const esc = escapeHtmlClient, fm = n => Number(n).toLocaleString('fr-FR') + ' €'
+  const lignes = d.equipe.map(p => {
+    const s = p.saisie || {}, cas = eaCasAugmentation(p)
+    const obj = s.absent ? '—' : (s.objectif2027 == null || s.objectif2027 === '' ? '<span style="opacity:.6;">à saisir</span>' : fm(s.objectif2027))
+    return '<tr><td style="padding:4px 8px;">' + esc((p.prenom || '') + ' ' + (p.nom || '')) + '</td><td style="padding:4px 8px;text-align:right;white-space:nowrap;">' + obj + '</td><td style="padding:4px 8px;color:' + cas[1] + ';">' + esc(cas[0]) + '</td></tr>'
+  }).join('')
+  const m = d.moyenne || {}
+  const saisis = d.equipe.filter(p => p.saisie && !p.saisie.absent && p.saisie.objectif2027 != null && p.saisie.objectif2027 !== '').length
+  const moy = m.valeur != null
+    ? '<b style="color:' + (m.sous ? '#dc2626' : '#16a34a') + ';">Moyenne des objectifs : ' + fm(m.valeur) + '</b> sur ' + m.n + ' personne(s) (minimum demandé : ' + fm(m.seuil) + (m.sous ? ' — en dessous' : '') + ')'
+    : '<b>Moyenne des objectifs : pas encore calculable</b> (aucun objectif saisi)'
+  return '<div style="margin-top:14px;padding:10px;border:1px solid #888;border-radius:8px;"><b>Récap : objectifs 2027 et augmentations</b>'
+    + '<p style="font-size:13px;margin:6px 0;">' + moy + '. Objectifs en brut, tels que saisis (base 39 h, avant prorata taille de magasin ou présence). ' + saisis + ' / ' + d.equipe.length + ' saisis, validation non nécessaire.</p>'
+    + '<table style="width:100%;border-collapse:collapse;font-size:14px;"><thead><tr style="text-align:left;opacity:.7;"><th style="padding:4px 8px;">Personne</th><th style="padding:4px 8px;text-align:right;">Objectif 2027</th><th style="padding:4px 8px;">Augmentation</th></tr></thead><tbody>' + lignes + '</tbody></table></div>'
+}
 function eaAfficherEquipe() {
   const d = EA.equipe; if (!d) return
   const esc = escapeHtmlClient, zone = document.getElementById('ea-equipe')
@@ -3926,6 +3954,7 @@ function eaAfficherEquipe() {
     const st = EA_STATUT[eaStatutDe(p)] || ['À faire', '#dc2626']
     h += '<div class="search-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;" onclick="eaOuvrirPersonne(' + i + ')"><div><b>' + esc(p.prenom + ' ' + p.nom) + '</b> — ' + esc(p.poste || '') + (p.nouveau ? ' <span style="opacity:.7;">(arrivé(e) après janvier 2026)</span>' : '') + (p.ajoute ? ' <span style="opacity:.7;">(ajouté(e) à la main)</span> <a href="#" onclick="event.stopPropagation(); eaRetirer(' + i + '); return false;" style="font-size:12px;">retirer</a>' : '') + '</div><span style="color:' + st[1] + ';white-space:nowrap;">● ' + st[0] + '</span></div>'
   })
+  h += eaRecapEquipe(d)
   h += '<div style="margin-top:14px;"><button type="button" onclick="document.getElementById(\'ea-ajout\').style.display = document.getElementById(\'ea-ajout\').style.display === \'none\' ? \'\' : \'none\'">＋ Une personne n\'apparaît pas dans la liste ?</button>'
     + '<div id="ea-ajout" style="display:none;margin-top:8px;padding:10px;border:1px solid #888;border-radius:8px;"><b>1. La chercher dans le réseau</b> (nom, prénom ou matricule)<br><input type="search" id="ea-rech" oninput="eaRechercher()" placeholder="3 lettres minimum" style="width:70%;"><div id="ea-rech-res" style="margin:6px 0;"></div>'
     + '<hr style="opacity:.3;"><b>2. Elle n\'existe pas dans Suivi Stats ? La saisir à la main</b> (ex. arrivée récente, mauvais rattachement)<br>'
